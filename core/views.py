@@ -856,8 +856,11 @@ def for_you_feed(request):
     EXPLICIT_KEYWORDS = {'sex', 'erotic', 'porn', 'xxx', 'hentai', 'nude', 'nudity', 'lust'}
     EXCLUDED_TITLES = {
         'gandhari', 'the runner', 'runner', 'tony', 'fall 2', 'clash of the thundermans',
-        'kalari kids', 'im game', 'i\'m game', 'kumbh', 'dhamaal 4', 'dhamal 4', 'dhamaal4', 'dhamal4'
+        'kalari kids', 'im game', 'i\'m game', 'kumbh', 'dhamaal 4', 'dhamal 4', 'dhamaal4', 'dhamal4',
+        'drawn together', 'play dead', 'just play dead'
     }
+    
+    INDIAN_LANGUAGES = {'hi', 'ta', 'te', 'ml', 'kn', 'mr', 'bn', 'gu', 'pa'}
     
     for url in now_showing_urls:
         try:
@@ -880,11 +883,42 @@ def for_you_feed(request):
                     title_words = set(title_lower.split())
                     if title_words.intersection(EXPLICIT_KEYWORDS):
                         continue
+
+                    # Validate Indian theatrical release (Type 2/3 in IN)
+                    orig_lang = movie_data.get('original_language', '')
+                    origin_countries = movie_data.get('origin_country', [])
+                    is_indian_lang = (orig_lang in INDIAN_LANGUAGES) or ('IN' in origin_countries)
+                    is_valid_indian_theatrical = False
+
+                    try:
+                        rd_url = f"{client.base_url}/movie/{movie_id}/release_dates?api_key={tmdb_api_key}"
+                        rd_resp = get_resilient_session().get(rd_url, headers=client.headers, timeout=2.5)
+                        if rd_resp.status_code == 200:
+                            rd_results = rd_resp.json().get('results', [])
+                            in_rel = next((c for c in rd_results if c.get('iso_3166_1') == 'IN'), None)
+                            if in_rel:
+                                rel_dates_in = in_rel.get('release_dates', [])
+                                rel_types = [r.get('type') for r in rel_dates_in]
+                                # Must have theatrical release (type 2 or 3) recorded in India
+                                if 2 in rel_types or 3 in rel_types:
+                                    is_valid_indian_theatrical = True
+                                else:
+                                    is_valid_indian_theatrical = False
+                            else:
+                                # No IN release record exists in TMDB. Accept only if it is an Indian language/origin movie.
+                                is_valid_indian_theatrical = is_indian_lang
+                        else:
+                            is_valid_indian_theatrical = is_indian_lang
+                    except Exception:
+                        is_valid_indian_theatrical = is_indian_lang
+
+                    if not is_valid_indian_theatrical:
+                        continue
                     
                     # Strictly check watch providers in region IN to filter out movies already available on OTT (flatrate streaming)
                     try:
                         prov_url = f"{client.base_url}/movie/{movie_id}/watch/providers?api_key={tmdb_api_key}"
-                        prov_resp = get_resilient_session().get(prov_url, headers=client.headers, timeout=2.0)
+                        prov_resp = get_resilient_session().get(prov_url, headers=client.headers, timeout=2.5)
                         if prov_resp.status_code == 200:
                             in_prov = prov_resp.json().get('results', {}).get('IN', {})
                             if in_prov.get('flatrate'):
