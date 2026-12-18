@@ -2127,13 +2127,13 @@ def movie_detail_view(request, movie_id):
                 'production_companies': [
                     {
                         'name': c.get('name'),
-                        'logo_url': f"https://image.tmdb.org/t/p/w92{c.get('logo_path')}" if c.get('logo_path') else None
+                        'logo_url': f"https://image.tmdb.org/t/p/w500{c.get('logo_path')}" if c.get('logo_path') else None
                     }
                     for c in data.get('production_companies', []) if c.get('name')
                 ][:4],
                 'languages':            [l.get('english_name') for l in data.get('spoken_languages', []) if l.get('english_name')],
                 'poster_url': (
-                    f"https://image.tmdb.org/t/p/w500{poster_path}"
+                    f"https://image.tmdb.org/t/p/original{poster_path}"
                     if poster_path else
                     'https://images.unsplash.com/photo-1542204172-e7052809f852?q=80&w=400&auto=format&fit=cover'
                 ),
@@ -2267,7 +2267,7 @@ def movie_detail_view(request, movie_id):
                         'title':        s.get('title', 'Unknown'),
                         'vote_average': round(s.get('vote_average', 0.0), 1),
                         'poster_url': (
-                            f"https://image.tmdb.org/t/p/w300{s_poster}"
+                            f"https://image.tmdb.org/t/p/w500{s_poster}"
                             if s_poster else
                             'https://images.unsplash.com/photo-1542204172-e7052809f852?q=80&w=400&auto=format&fit=cover'
                         ),
@@ -2337,7 +2337,7 @@ def movie_detail_view(request, movie_id):
                 if file_path:
                     gallery_images.append({
                         'thumb_url': f"https://image.tmdb.org/t/p/w780{file_path}",
-                        'full_url': f"https://image.tmdb.org/t/p/w1280{file_path}",
+                        'full_url': f"https://image.tmdb.org/t/p/original{file_path}",
                         'width': img.get('width', 1920),
                         'height': img.get('height', 1080),
                     })
@@ -2742,13 +2742,13 @@ def tv_detail_view(request, series_id):
                 'production_companies': [
                     {
                         'name': c.get('name'),
-                        'logo_url': f"https://image.tmdb.org/t/p/w92{c.get('logo_path')}" if c.get('logo_path') else None
+                        'logo_url': f"https://image.tmdb.org/t/p/w500{c.get('logo_path')}" if c.get('logo_path') else None
                     }
                     for c in data.get('production_companies', []) if c.get('name')
                 ][:4],
                 'languages':            [l.get('english_name') for l in data.get('spoken_languages', []) if l.get('english_name')],
                 'poster_url': (
-                    f"https://image.tmdb.org/t/p/w500{poster_path}"
+                    f"https://image.tmdb.org/t/p/original{poster_path}"
                     if poster_path else
                     'https://images.unsplash.com/photo-1593305841991-05c297ba4575?q=80&w=400&auto=format&fit=crop'
                 ),
@@ -2912,7 +2912,7 @@ def tv_detail_view(request, series_id):
                         'title':        s.get('name', 'Unknown'),
                         'vote_average': round(s.get('vote_average', 0.0), 1),
                         'poster_url': (
-                            f"https://image.tmdb.org/t/p/w300{s_poster}"
+                            f"https://image.tmdb.org/t/p/w500{s_poster}"
                             if s_poster else
                             'https://images.unsplash.com/photo-1593305841991-05c297ba4575?q=80&w=400&auto=format&fit=crop'
                         ),
@@ -2949,7 +2949,7 @@ def tv_detail_view(request, series_id):
                 if file_path:
                     gallery_images.append({
                         'thumb_url': f"https://image.tmdb.org/t/p/w780{file_path}",
-                        'full_url': f"https://image.tmdb.org/t/p/w1280{file_path}",
+                        'full_url': f"https://image.tmdb.org/t/p/original{file_path}",
                         'width': img.get('width', 1920),
                         'height': img.get('height', 1080),
                     })
@@ -3171,7 +3171,7 @@ def tv_detail_view(request, series_id):
                 'vote_average': round(ep.get('vote_average', 0.0), 1),
                 'air_date': air_date,
                 'is_upcoming': is_upcoming,
-                'still_url': f"https://image.tmdb.org/t/p/w500{still_path}" if still_path else show_backdrop
+                'still_url': f"https://image.tmdb.org/t/p/original{still_path}" if still_path else show_backdrop
             })
 
     # ── ANILIST HYBRID ENRICHMENT DATA ──
@@ -3274,7 +3274,7 @@ def tv_season_ajax(request, series_id, season_number):
             'vote_average': round(ep.get('vote_average', 0.0), 1),
             'air_date': air_date,
             'is_upcoming': is_upcoming,
-            'still_url': f"https://image.tmdb.org/t/p/w500{still_path}" if still_path else 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?q=80&w=500&auto=format&fit=crop'
+            'still_url': f"https://image.tmdb.org/t/p/original{still_path}" if still_path else 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?q=80&w=500&auto=format&fit=crop'
         })
         
     return JsonResponse({'success': True, 'episodes': episodes})
@@ -3987,7 +3987,7 @@ def search_results_view(request):
                                     'id': item.get('id'),
                                     'title': item.get('title') or item.get('original_title') or 'Unknown Movie',
                                     'release_date': item.get('release_date', 'N/A'),
-                                    'poster_url': f"https://image.tmdb.org/t/p/w300{poster_path}" if poster_path else client.movie_fallback,
+                                    'poster_url': f"https://image.tmdb.org/t/p/w500{poster_path}" if poster_path else client.movie_fallback,
                                     'vote_average': round(item.get('vote_average', 0.0), 1),
                                     'overview': item.get('overview', '')
                                 })
@@ -3998,7 +3998,7 @@ def search_results_view(request):
                                     'id': item.get('id'),
                                     'title': item.get('name') or item.get('original_name') or 'Unknown TV Show',
                                     'first_air_date': item.get('first_air_date', 'N/A'),
-                                    'poster_url': f"https://image.tmdb.org/t/p/w300{poster_path}" if poster_path else client.tv_fallback,
+                                    'poster_url': f"https://image.tmdb.org/t/p/w500{poster_path}" if poster_path else client.tv_fallback,
                                     'vote_average': round(item.get('vote_average', 0.0), 1),
                                     'overview': item.get('overview', '')
                                 })
@@ -4045,7 +4045,7 @@ def search_results_view(request):
                                             'id': item.get('id'),
                                             'title': item.get('title') or item.get('original_title') or 'Unknown Movie',
                                             'release_date': item.get('release_date', 'N/A'),
-                                            'poster_url': f"https://image.tmdb.org/t/p/w300{poster_path}" if poster_path else client.movie_fallback,
+                                            'poster_url': f"https://image.tmdb.org/t/p/w500{poster_path}" if poster_path else client.movie_fallback,
                                             'vote_average': round(item.get('vote_average', 0.0), 1),
                                             'overview': item.get('overview', '')
                                         })
@@ -4062,7 +4062,7 @@ def search_results_view(request):
                                             'id': item.get('id'),
                                             'title': item.get('name') or item.get('original_name') or 'Unknown TV Show',
                                             'first_air_date': item.get('first_air_date', 'N/A'),
-                                            'poster_url': f"https://image.tmdb.org/t/p/w300{poster_path}" if poster_path else client.tv_fallback,
+                                            'poster_url': f"https://image.tmdb.org/t/p/w500{poster_path}" if poster_path else client.tv_fallback,
                                             'vote_average': round(item.get('vote_average', 0.0), 1),
                                             'overview': item.get('overview', '')
                                         })
@@ -4102,7 +4102,7 @@ def search_results_view(request):
                             'id': item.get('id'),
                             'title': item.get('title') or item.get('original_title') or 'Unknown Movie',
                             'release_date': item.get('release_date', 'N/A'),
-                            'poster_url': f"https://image.tmdb.org/t/p/w300{poster_path}" if poster_path else client.movie_fallback,
+                            'poster_url': f"https://image.tmdb.org/t/p/w500{poster_path}" if poster_path else client.movie_fallback,
                             'vote_average': round(item.get('vote_average', 0.0), 1),
                             'overview': item.get('overview', '')
                         })
@@ -4134,7 +4134,7 @@ def search_results_view(request):
                             'id': item.get('id'),
                             'title': item.get('name') or item.get('original_name') or 'Unknown TV Show',
                             'first_air_date': item.get('first_air_date', 'N/A'),
-                            'poster_url': f"https://image.tmdb.org/t/p/w300{poster_path}" if poster_path else client.tv_fallback,
+                            'poster_url': f"https://image.tmdb.org/t/p/w500{poster_path}" if poster_path else client.tv_fallback,
                             'vote_average': round(item.get('vote_average', 0.0), 1),
                             'overview': item.get('overview', '')
                         })

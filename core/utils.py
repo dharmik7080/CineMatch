@@ -102,8 +102,8 @@ def fetch_tmdb_catalog(endpoint_type="movie", list_type="popular", query=None, p
                 'release_date': item.get('release_date') or item.get('first_air_date') or 'N/A',
                 'vote_average': round(item.get('vote_average', 0.0), 1),
                 'overview': item.get('overview', ''),
-                'poster_url': f"https://image.tmdb.org/t/p/w300{poster_path}" if poster_path else (client.movie_fallback if endpoint_type == 'movie' else client.tv_fallback),
-                'backdrop_url': f"https://image.tmdb.org/t/p/w1280{backdrop_path}" if backdrop_path else '',
+                'poster_url': f"https://image.tmdb.org/t/p/w500{poster_path}" if poster_path else (client.movie_fallback if endpoint_type == 'movie' else client.tv_fallback),
+                'backdrop_url': f"https://image.tmdb.org/t/p/original{backdrop_path}" if backdrop_path else '',
             }
             mapped_results.append(mapped_item)
             
@@ -228,12 +228,12 @@ def extract_clear_logo_url(data):
         iso = (logo.get('iso_639_1') or '').lower()
         lang_score = 2 if iso == 'en' else (1 if not iso else 0)
         ext_score = 1 if fp.endswith('.png') else 0
-        vote = logo.get('vote_average') or 0
         width = logo.get('width') or 0
-        return (lang_score, ext_score, vote, width)
+        vote = logo.get('vote_average') or 0
+        return (lang_score, ext_score, width, vote)
 
     best = max(valid_logos, key=logo_rank)
-    return f"https://image.tmdb.org/t/p/w500{best['file_path']}"
+    return f"https://image.tmdb.org/t/p/original{best['file_path']}"
 
 
 from datetime import datetime
@@ -944,7 +944,7 @@ def fetch_media_by_genre(genre_name, media_type="movie", page=1):
                 item_id = item.get('id')
                 if item_id:
                     poster_path = item.get('poster_path')
-                    poster_url = f"https://image.tmdb.org/t/p/w300{poster_path}" if poster_path else "https://images.unsplash.com/photo-1542204172-e7052809f852?q=80&w=400&auto=format&fit=crop"
+                    poster_url = f"https://image.tmdb.org/t/p/w500{poster_path}" if poster_path else "https://images.unsplash.com/photo-1542204172-e7052809f852?q=80&w=400&auto=format&fit=crop"
                     
                     title = item.get('title') if media_type == 'movie' else item.get('name')
                     release_date = item.get('release_date') if media_type == 'movie' else item.get('first_air_date')

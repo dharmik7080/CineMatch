@@ -250,7 +250,7 @@ class ClearLogoAndUiPolishTests(TestCase):
         }
         self.assertEqual(
             extract_clear_logo_url(payload),
-            'https://image.tmdb.org/t/p/w500/en_logo.png',
+            'https://image.tmdb.org/t/p/original/en_logo.png',
         )
         self.assertEqual(extract_clear_logo_url({}), '')
 
@@ -408,12 +408,12 @@ class ClearLogoAndUiPolishTests(TestCase):
 
         movie_res = self.client.get(reverse('movie_detail', kwargs={'movie_id': 27205}))
         self.assertEqual(movie_res.status_code, 200)
-        self.assertContains(movie_res, 'https://image.tmdb.org/t/p/w500/inception_logo.png')
+        self.assertContains(movie_res, 'https://image.tmdb.org/t/p/original/inception_logo.png')
         self.assertContains(movie_res, 'id="movie-ends-at"')
         self.assertContains(movie_res, 'initEndsAtClock')
 
         tv_res = self.client.get(reverse('tv_show_detail', kwargs={'series_id': 1396}))
         self.assertEqual(tv_res.status_code, 200)
-        self.assertContains(tv_res, 'https://image.tmdb.org/t/p/w500/bb_logo.png')
+        self.assertContains(tv_res, 'https://image.tmdb.org/t/p/original/bb_logo.png')
         self.assertContains(tv_res, 'id="tv-ends-at"')
         self.assertContains(tv_res, '47m/ep')
