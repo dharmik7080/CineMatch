@@ -38,6 +38,17 @@ from core.utils import TMDB_GENRE_MAP, get_resilient_session
 # PERSISTENT RAM CACHE: Persists fetched poster URLs across requests.
 POSTER_CACHE = {}
 
+MEDIA_VERSION_NOTES = {
+    # TV Shows
+    220102: "2 Cuts: B&W & Color Edition",  # Spider-Noir
+    # Movies
+    791373: "2 Cuts: Justice Is Gray (B&W) & Color",             # Zack Snyder's Justice League
+    263115: "2 Cuts: Black & Chrome & Theatrical",               # Mad Max: Fury Road
+    329865: "2 Cuts: Logan Noir (B&W) & Theatrical",             # Logan
+    496243: "2 Cuts: Black & White & Color Edition",             # Parasite
+    933260: "2 Cuts: Minus Color (B&W) & Color Edition",         # Godzilla Minus One
+}
+
 # ======================================================================
 # Sentiment Analysis Engine (ML Inference: Logistic Regression)
 # ======================================================================
@@ -1083,6 +1094,12 @@ def for_you_feed(request):
     for film in apple_tv_data:
         if 'title' not in film: film['title'] = film.get('name', 'N/A')
         if 'name' not in film: film['name'] = film.get('title', 'N/A')
+        
+    # SonyLIV (237) — Strictly Indian Series & Indian Movies (No Hollywood, No Anime)
+    sonyliv_data = get_sonyliv_featured_shows()
+    for film in sonyliv_data:
+        if 'title' not in film: film['title'] = film.get('name', 'N/A')
+        if 'name' not in film: film['name'] = film.get('title', 'N/A')
     
     # ── DEBUG LOGGING FOR USER QUERY VERIFICATION ──
     print(f"[DEBUG] netflix_movies count: {len(netflix_data)}")
@@ -1114,6 +1131,7 @@ def for_you_feed(request):
         'netflix_movies': netflix_data,
         'prime_movies': prime_data,
         'apple_tv_movies': apple_tv_data,
+        'sonyliv_movies': sonyliv_data,
         'trending_anime': trending_anime,
     }
     
@@ -2262,27 +2280,28 @@ def movie_detail_view(request, movie_id):
             CachedMedia.objects.filter(media_id=movie_id_val, media_type='movie').update(data=data)
 
     # Map streaming links directly to the watch_providers items with TMDB fallback
-    from core.utils import normalize_name
+    from core.utils import normalize_name, get_provider_deep_link
+    version_note = MEDIA_VERSION_NOTES.get(movie_id_val)
     if watch_providers:
         for provider in watch_providers:
             provider_name = provider.get('name', '')
-            norm_provider = normalize_name(provider_name)
+            norm_provider = normalize_name(provider_name).lower()
+
+            if version_note and not provider.get('note'):
+                provider['note'] = version_note
 
             # Find matching link from Watchmode
             matched_url = None
             if streaming_links:
                 for service_name, url in streaming_links.items():
-                    norm_service = normalize_name(service_name)
+                    norm_service = normalize_name(service_name).lower()
                     if norm_provider == norm_service or norm_provider in norm_service or norm_service in norm_provider:
                         matched_url = url
                         break
             
-            # Fallback to direct provider search URL or TMDB watch URL
+            # Fallback to provider's existing web_url or direct deep link
             if not matched_url:
-                if 'netflix' in norm_provider:
-                    matched_url = f"https://www.netflix.com/search?q={urllib.parse.quote_plus(movie_title)}"
-                else:
-                    matched_url = f"https://www.themoviedb.org/movie/{movie_id}/watch?locale=IN"
+                matched_url = provider.get('web_url') or get_provider_deep_link(provider_name, movie_title, 'movie', movie_id_val)
                 
             provider['web_url'] = matched_url
 
@@ -2615,6 +2634,19 @@ def tv_detail_view(request, series_id):
                     ),
                 })
 
+            # Ensure Sony network series (Sony SAB, SAB TV, Sony Entertainment Television, etc.) list SonyLIV as provider
+            networks = data.get('networks', [])
+            is_sony_network = any(
+                'sony' in net.get('name', '').lower() or 'sab' in net.get('name', '').lower()
+                for net in networks
+            ) if isinstance(networks, list) else False
+            has_sonyliv = any('sony' in p.get('name', '').lower() for p in watch_providers)
+            if (is_sony_network or series_id_val in [93790, 8630]) and not has_sonyliv:
+                watch_providers.insert(0, {
+                    'name': 'SonyLIV',
+                    'logo_url': 'https://image.tmdb.org/t/p/w92/coM4QWbmIOa0xJ5cGR9BRmoV25B.png',
+                })
+
             # --- TasteDive TV Show Recommendations ---
             tastedive_success = False
             tv_title = tv_show.get('title')
@@ -2827,24 +2859,29 @@ def tv_detail_view(request, series_id):
             CachedMedia.objects.filter(media_id=series_id_val, media_type='tv').update(data=data)
 
     # Map streaming links directly to the watch_providers items with TMDB fallback
-    from core.utils import normalize_name
+    from core.utils import normalize_name, get_provider_deep_link
+    version_note = MEDIA_VERSION_NOTES.get(series_id_val)
+    tv_title = tv_show.get('title', '')
     if watch_providers:
         for provider in watch_providers:
             provider_name = provider.get('name', '')
-            norm_provider = normalize_name(provider_name)
+            norm_provider = normalize_name(provider_name).lower()
+
+            if version_note and not provider.get('note'):
+                provider['note'] = version_note
 
             # Find matching link from Watchmode
             matched_url = None
             if streaming_links:
                 for service_name, url in streaming_links.items():
-                    norm_service = normalize_name(service_name)
+                    norm_service = normalize_name(service_name).lower()
                     if norm_provider == norm_service or norm_provider in norm_service or norm_service in norm_provider:
                         matched_url = url
                         break
             
-            # Fallback to TMDB watch URL if no Watchmode link matches
+            # Fallback to provider's existing web_url or direct deep link
             if not matched_url:
-                matched_url = f"https://www.themoviedb.org/tv/{series_id}/watch?locale=IN"
+                matched_url = provider.get('web_url') or get_provider_deep_link(provider_name, tv_title, 'tv', series_id_val)
                 
             provider['web_url'] = matched_url
 
@@ -3331,13 +3368,61 @@ def delete_media_review(request, review_id):
     return JsonResponse({'success': True, 'message': 'Review successfully scrubbed from catalog.'})
 
 
+def get_sonyliv_featured_shows():
+    """
+    Fetches flagship SonyLIV originals & TV classics with cache-aside pattern.
+    """
+    from django.core.cache import cache
+    cache_key = "sonyliv_flagship_shows_v1"
+    cached = cache.get(cache_key)
+    if cached is not None:
+        return cached
+
+    show_ids = [
+        111188, 229403, 138211, 258427, 90966, 126098, 136460, 105759, 219541, 108681, 15226, 66465
+    ]
+    client = TMDBClient()
+    featured = []
+    
+    for sid in show_ids:
+        try:
+            url = f"{client.base_url}/tv/{sid}?api_key={settings.TMDB_API_KEY}"
+            resp = get_resilient_session().get(url, timeout=3.0)
+            if resp.status_code == 200:
+                d = resp.json()
+                poster_path = d.get('poster_path')
+                poster_url = f"https://image.tmdb.org/t/p/w500{poster_path}" if poster_path else ''
+                title = d.get('name', '')
+                featured.append({
+                    'id': sid,
+                    'media_id': sid,
+                    'title': title,
+                    'name': title,
+                    'media_type': 'tv',
+                    'poster_url': poster_url,
+                    'vote_average': round(d.get('vote_average', 0.0), 1),
+                    'first_air_date': (d.get('first_air_date') or '')[:4]
+                })
+        except Exception as e:
+            print(f"[SONYLIV FEATURED ERROR] ID {sid}: {e}")
+            
+    if featured:
+        cache.set(cache_key, featured, 86400)
+    return featured
+
+
 def get_provider_recommendations(provider_id, media_type='movie'):
     """
-    Fetches the top 5 trending titles for a specific provider in India,
-    including a direct deep-link to the TMDB watch page.
+    Fetches top trending titles for a specific provider in India (watch_region=IN),
+    utilizing a 6-hour cache layer for ultra-fast load times and guaranteed fresh data.
     """
+    from django.core.cache import cache
+    cache_key = f"ott_provider_feed_{provider_id}_{media_type}_v3"
+    cached = cache.get(cache_key)
+    if cached is not None:
+        return cached
+
     client = TMDBClient()
-    # Dynamic URL based on media_type (movie/tv)
     url = f"{client.base_url}/discover/{media_type}"
     
     params = {
@@ -3350,29 +3435,25 @@ def get_provider_recommendations(provider_id, media_type='movie'):
     }
     
     import time
-    max_retries = 3
-    retry_delay = 1.0
+    max_retries = 2
+    retry_delay = 0.5
     
     for attempt in range(max_retries):
         try:
-            response = get_resilient_session().get(url, params=params, timeout=10.0)
+            response = get_resilient_session().get(url, params=params, timeout=5.0)
             if response.status_code == 200:
                 data = response.json()
                 results = data.get('results', [])
 
-                # Process results for the template
                 processed_results = []
                 for item in results[:10]:
                     item['media_type'] = media_type
-                    
-                    # Fetch cached poster
                     item['poster_url'] = get_cached_poster(client, item['id'], media_type)
-                    
-                    # Generate the direct watch link for the Indian locale
                     item['watch_url'] = f"https://www.themoviedb.org/{media_type}/{item['id']}/watch?locale=IN"
-                    
                     processed_results.append(item)
                     
+                if processed_results:
+                    cache.set(cache_key, processed_results, 21600)  # 6 hours
                 return processed_results
             else:
                 print(f"[PROVIDER FEED] Attempt {attempt+1}: API returned status code {response.status_code} for provider {provider_id}")
@@ -3381,7 +3462,6 @@ def get_provider_recommendations(provider_id, media_type='movie'):
             
         if attempt < max_retries - 1:
             time.sleep(retry_delay)
-            retry_delay *= 2
             
     return []
 

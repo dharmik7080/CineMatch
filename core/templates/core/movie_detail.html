@@ -1179,7 +1179,8 @@
                 <div class="trailer-wrapper">
                     <iframe src="{{ trailer_url }}"
                             title="{{ movie.title }} Official Trailer"
-                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; airplay"
+                            x-webkit-airplay="allow"
                             allowfullscreen
                             referrerpolicy="strict-origin-when-cross-origin"
                             loading="lazy"></iframe>
@@ -1329,7 +1330,14 @@
                                     <i class="fa-solid fa-tv" style="color:#a855f7;"></i>
                                 </div>
                                 {% endif %}
-                                <span class="provider-name">{{ provider.name }}</span>
+                                <div class="d-flex flex-column ms-2" style="min-width: 0;">
+                                    <span class="provider-name">{{ provider.name }}</span>
+                                    {% if provider.note %}
+                                    <span class="badge mt-1 text-wrap" style="font-size:0.68rem; background:rgba(168,85,247,0.12); color:#c084fc; border:1px solid rgba(168,85,247,0.25); border-radius:4px; padding:2px 6px; width: fit-content; text-align: left;">
+                                        <i class="fa-solid fa-film me-1"></i>{{ provider.note }}
+                                    </span>
+                                    {% endif %}
+                                </div>
                             </div>
                             {% if provider.web_url %}
                             </a>
@@ -1355,7 +1363,14 @@
                                     <i class="fa-solid fa-tv" style="color:#a855f7;"></i>
                                 </div>
                                 {% endif %}
-                                <span class="provider-name">{{ provider.name }}</span>
+                                <div class="d-flex flex-column ms-2">
+                                    <span class="provider-name">{{ provider.name }}</span>
+                                    {% if provider.note %}
+                                    <span class="badge mt-1 text-wrap" style="font-size:0.7rem; background:rgba(168,85,247,0.15); color:#c084fc; border:1px solid rgba(168,85,247,0.3); border-radius:4px; padding:3px 6px; width: fit-content; text-align: left;">
+                                        <i class="fa-solid fa-layer-group me-1"></i>{{ provider.note }}
+                                    </span>
+                                    {% endif %}
+                                </div>
                             </div>
                             {% if provider.web_url %}
                             </a>
@@ -1819,7 +1834,8 @@
         <iframe id="trailer-iframe"
                 src=""
                 title="{{ movie.title }} Official Trailer"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; airplay"
+                x-webkit-airplay="allow"
                 allowfullscreen></iframe>
     </div>
 </div>
@@ -1835,6 +1851,10 @@
         </h3>
     </div>
     <div class="d-flex align-items-center gap-3">
+        <span class="badge bg-dark border border-secondary text-light px-2.5 py-1 rounded-pill d-inline-flex align-items-center gap-1.5" style="font-size: 0.76rem; background-color: #0b0b14; border-color: rgba(255,255,255,0.2) !important;" title="AirPlay Supported on Safari / Smart TVs">
+            <i class="fa-solid fa-tv text-info"></i> AirPlay Ready
+        </span>
+
         {% if subtitles_list %}
         <div class="dropdown">
             <button class="btn btn-sm btn-dark border-secondary rounded-pill px-3 py-1 dropdown-toggle text-white d-flex align-items-center gap-1.5" type="button" data-bs-toggle="dropdown" aria-expanded="false" style="font-size: 0.82rem; background-color: #0b0b14; border-color: rgba(255,255,255,0.2) !important;">
@@ -1879,7 +1899,8 @@
         <iframe id="movie-player-iframe"
                 src=""
                 title="Watch {{ movie.title }}"
-                allow="autoplay; fullscreen; encrypted-media; picture-in-picture; accelerometer; gyroscope; clipboard-write"
+                allow="autoplay; fullscreen; encrypted-media; picture-in-picture; accelerometer; gyroscope; clipboard-write; airplay"
+                x-webkit-airplay="allow"
                 allowfullscreen
                 referrerpolicy="no-referrer"></iframe>
     </div>

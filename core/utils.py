@@ -177,6 +177,38 @@ def get_streaming_links(movie_title):
         return {}
 
 
+def get_provider_deep_link(provider_name, media_title, media_type='movie', media_id=0):
+    """
+    Generates a high-precision direct search/play deep link for popular streaming providers.
+    """
+    import urllib.parse
+    norm = normalize_name(provider_name or '').lower()
+    encoded_title = urllib.parse.quote_plus(media_title or '')
+    
+    if 'prime' in norm or 'amazon' in norm:
+        return f"https://www.primevideo.com/search/ref=atv_sr_sug?phrase={encoded_title}"
+    elif 'netflix' in norm:
+        return f"https://www.netflix.com/search?q={encoded_title}"
+    elif 'hotstar' in norm or 'disney' in norm:
+        return f"https://www.hotstar.com/in/search?q={encoded_title}"
+    elif 'apple' in norm:
+        return f"https://tv.apple.com/search?term={encoded_title}"
+    elif 'jio' in norm:
+        return f"https://www.jiocinema.com/search/{encoded_title}"
+    elif 'zee' in norm:
+        return f"https://www.zee5.com/search?q={encoded_title}"
+    elif 'sony' in norm:
+        return f"https://www.sonyliv.com/search?q={encoded_title}"
+    elif 'hulu' in norm:
+        return f"https://www.hulu.com/search?q={encoded_title}"
+    elif 'max' in norm or 'hbo' in norm:
+        return f"https://www.max.com/search?q={encoded_title}"
+    elif 'google' in norm or 'youtube' in norm:
+        return f"https://www.youtube.com/results?search_query={encoded_title}+official+{media_type}"
+    else:
+        return f"https://www.themoviedb.org/{media_type}/{media_id}/watch?locale=IN"
+
+
 from datetime import datetime
 
 def get_daily_trending_movies(force_refresh=False):
