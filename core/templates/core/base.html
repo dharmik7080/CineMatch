@@ -373,6 +373,26 @@
             }
         }
 
+        .detail-clearlogo-img {
+            max-width: min(360px, 85%);
+            max-height: 115px;
+            width: auto;
+            height: auto;
+            object-fit: contain;
+            filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.85)) drop-shadow(0 0 12px rgba(255, 255, 255, 0.08));
+            display: block;
+        }
+        .ends-at-pill {
+            color: #c084fc;
+            font-weight: 600;
+            font-size: 0.8rem;
+        }
+        .ends-at-pill::before {
+            content: "·";
+            margin: 0 0.4rem;
+            color: rgba(255, 255, 255, 0.35);
+        }
+
         {% block extra_css %}{% endblock %}
     </style>
 </head>
@@ -434,9 +454,10 @@
                     </li>
                 </ul>
                 <div class="d-flex align-items-center gap-2 mt-3 mt-lg-0 pt-2 pt-lg-0">
-                    <!-- Search Icon Pill -->
-                    <a href="#" class="nav-icon-btn" id="searchTrigger" title="Search (Cmd+K)">
+                    <!-- Search Command Palette Trigger -->
+                    <a href="#" class="nav-icon-btn d-inline-flex align-items-center gap-2 px-3" id="searchTrigger" title="Command Palette (Cmd+K or /)" style="width: auto; border-radius: 999px;">
                         <i class="fa-solid fa-magnifying-glass fs-6"></i>
+                        <kbd class="d-none d-lg-inline-block" style="background: rgba(255,255,255,0.08); color: #9ca3af; border: 1px solid rgba(255,255,255,0.14); border-radius: 6px; padding: 1px 6px; font-size: 0.7rem; font-family: inherit;">⌘K</kbd>
                     </a>
 
                     {% if user.is_authenticated %}
@@ -534,6 +555,18 @@
             toast.show();
         }
 
+        function initEndsAtClock(elementId, runtimeMinutes, prefix) {
+            const el = document.getElementById(elementId);
+            if (!el || !runtimeMinutes || runtimeMinutes <= 0) return;
+            const renderTime = () => {
+                const finish = new Date(Date.now() + runtimeMinutes * 60000);
+                const formatted = finish.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+                el.textContent = `${prefix || 'Ends'} ${formatted}`;
+            };
+            renderTime();
+            setInterval(renderTime, 60000);
+        }
+
         function toggleWatchlist(element, mediaId, mediaType) {
             const isSaved = element.getAttribute('data-saved') === 'true';
             const url = isSaved ? "{% url 'watchlist_delete' %}" : "{% url 'watchlist_add' %}";
@@ -583,8 +616,28 @@
             
             <div class="search-input-wrapper mx-auto">
                 <i class="fa-solid fa-magnifying-glass search-icon-input"></i>
-                <input type="text" id="search-input-field" placeholder="Search movies, TV shows, and people..." autocomplete="off">
+                <input type="text" id="search-input-field" placeholder="Search movies, TV shows, actors, genres, or jump to a page..." autocomplete="off">
                 <span id="search-loading-spinner" class="spinner d-none"></span>
+            </div>
+
+            <!-- Quick Commands & Jump Actions -->
+            <div id="cmd-quick-section" class="mb-3">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <span class="text-uppercase fw-bold" style="font-size: 0.7rem; letter-spacing: 0.08em; color: #9ca3af;">
+                        <i class="fa-solid fa-bolt text-accent me-1"></i> Quick Jump & Actions
+                    </span>
+                    <span class="d-none d-md-inline-block" style="font-size: 0.7rem; color: #6b7280;">
+                        Use ↑↓ to navigate &bull; Enter to open &bull; Esc to close
+                    </span>
+                </div>
+                <div id="cmd-quick-actions" class="cmd-palette-actions"></div>
+            </div>
+
+            <div id="cmd-groups-section" class="mb-3 d-none">
+                <span class="text-uppercase fw-bold d-block mb-2" style="font-size: 0.7rem; letter-spacing: 0.08em; color: #9ca3af;">
+                    <i class="fa-solid fa-users text-accent me-1"></i> Your Watch Groups
+                </span>
+                <div id="cmd-groups-list" class="cmd-palette-actions"></div>
             </div>
 
             <div class="search-results-grid mt-2">
@@ -780,11 +833,47 @@
             transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
         }
 
-        .search-card:hover {
+        .search-card:hover,
+        .search-card.cmd-active {
             transform: translateY(-2px);
-            background: rgba(255, 255, 255, 0.08);
-            border-color: rgba(168, 85, 247, 0.4);
-            box-shadow: 0 4px 15px rgba(168, 85, 247, 0.15);
+            background: rgba(168, 85, 247, 0.14);
+            border-color: rgba(168, 85, 247, 0.65);
+            box-shadow: 0 4px 15px rgba(168, 85, 247, 0.2);
+        }
+
+        .cmd-palette-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .cmd-action-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 7px 13px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: #e5e7eb;
+            font-size: 0.8rem;
+            font-weight: 500;
+            text-decoration: none;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .cmd-action-chip:hover,
+        .cmd-action-chip.cmd-active {
+            background: rgba(168, 85, 247, 0.22);
+            border-color: rgba(168, 85, 247, 0.65);
+            color: #ffffff;
+            transform: translateY(-1px);
+        }
+
+        .cmd-action-chip i {
+            color: #c084fc;
+            font-size: 0.78rem;
         }
 
         .search-card-img {
@@ -913,6 +1002,71 @@
             const moviesList = document.getElementById("movies-results-list");
             const tvList = document.getElementById("tv-results-list");
             const peopleList = document.getElementById("people-results-list");
+            const quickActionsEl = document.getElementById("cmd-quick-actions");
+            const quickSection = document.getElementById("cmd-quick-section");
+            const groupsSection = document.getElementById("cmd-groups-section");
+            const groupsList = document.getElementById("cmd-groups-list");
+
+            const CMD_COMMANDS = [
+                { label: "Home Feed", keywords: "home feed for you", icon: "fa-house", url: "{% url 'for_you_feed' %}" },
+                { label: "Explore Movies", keywords: "movies explore film", icon: "fa-film", url: "{% url 'explore_movies' %}" },
+                { label: "Explore TV Shows", keywords: "tv shows series", icon: "fa-tv", url: "{% url 'explore_tv' %}" },
+                { label: "Explore Anime", keywords: "anime japanese", icon: "fa-dragon", url: "{% url 'explore_anime' %}" },
+                { label: "My Watchlist", keywords: "watchlist saved bookmarks", icon: "fa-bookmark", url: "{% url 'watchlist_hub' %}" },
+                { label: "Watch Groups", keywords: "groups party friends", icon: "fa-users", url: "{% url 'group_list' %}" },
+                { label: "Analytics & Wrapped", keywords: "analytics wrapped stats persona", icon: "fa-chart-line", url: "{% url 'analytics_dashboard' %}" },
+                { label: "Random Movie", keywords: "random surprise spin movie", icon: "fa-dice", url: "{% url 'random_movie' %}" },
+                { label: "Random TV Show", keywords: "random surprise spin tv show", icon: "fa-shuffle", url: "{% url 'random_tv' %}" },
+                { label: "Ask CineBot AI", keywords: "cinebot ai bot recommend mood", icon: "fa-robot", action: () => { closeSearchModal(); if (typeof toggleCineBot === 'function') { const m = document.getElementById('cinebot-modal'); if (m && m.classList.contains('d-none')) toggleCineBot(); } } },
+                { label: "Genre: Sci-Fi", keywords: "genre sci-fi science fiction", icon: "fa-rocket", url: "/movies/genre/Sci-Fi/" },
+                { label: "Genre: Thriller", keywords: "genre thriller suspense", icon: "fa-mask", url: "/movies/genre/Thriller/" },
+                { label: "Genre: Comedy", keywords: "genre comedy funny", icon: "fa-face-laugh", url: "/movies/genre/Comedy/" },
+                { label: "Genre: Action", keywords: "genre action adventure", icon: "fa-bolt", url: "/movies/genre/Action/" }
+            ];
+            let activeCmdIndex = -1;
+
+            function renderQuickCommands(queryStr) {
+                if (!quickActionsEl) return;
+                const q = (queryStr || "").toLowerCase().trim();
+                const matches = q
+                    ? CMD_COMMANDS.filter(c => c.label.toLowerCase().includes(q) || c.keywords.includes(q))
+                    : CMD_COMMANDS.slice(0, 9);
+
+                quickActionsEl.innerHTML = "";
+                if (matches.length === 0) {
+                    if (quickSection) quickSection.classList.add("d-none");
+                    return;
+                }
+                if (quickSection) quickSection.classList.remove("d-none");
+                matches.slice(0, 8).forEach((cmd, idx) => {
+                    const el = document.createElement(cmd.url ? "a" : "button");
+                    el.className = "cmd-action-chip cmd-nav-item";
+                    if (cmd.url) {
+                        el.href = cmd.url;
+                    } else {
+                        el.type = "button";
+                        el.onclick = cmd.action;
+                    }
+                    el.innerHTML = `<i class="fa-solid ${cmd.icon}"></i><span>${escapeHTML(cmd.label)}</span>`;
+                    quickActionsEl.appendChild(el);
+                });
+                activeCmdIndex = -1;
+            }
+
+            function getNavigableItems() {
+                return Array.from(searchOverlay.querySelectorAll(".cmd-nav-item, .search-card"));
+            }
+
+            function highlightCmdItem(items, nextIdx) {
+                items.forEach(item => item.classList.remove("cmd-active"));
+                if (nextIdx >= 0 && nextIdx < items.length) {
+                    items[nextIdx].classList.add("cmd-active");
+                    items[nextIdx].scrollIntoView({ block: "nearest" });
+                }
+                activeCmdIndex = nextIdx;
+            }
+
+            renderQuickCommands("");
 
             if (searchTrigger) {
                 searchTrigger.addEventListener("click", function(e) {
@@ -931,16 +1085,50 @@
             });
 
             document.addEventListener("keydown", function(e) {
+                const tag = document.activeElement ? document.activeElement.tagName : "";
+                const isTyping = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (document.activeElement && document.activeElement.isContentEditable);
+
                 if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
                     e.preventDefault();
-                    openSearchModal();
+                    if (searchOverlay.classList.contains("active")) {
+                        closeSearchModal();
+                    } else {
+                        openSearchModal();
+                    }
+                    return;
                 }
-                if (e.key === "Escape" && searchOverlay.classList.contains("active")) {
+                if (e.key === "/" && !isTyping && !searchOverlay.classList.contains("active")) {
+                    e.preventDefault();
+                    openSearchModal();
+                    return;
+                }
+                if (!searchOverlay.classList.contains("active")) return;
+
+                if (e.key === "Escape") {
                     closeSearchModal();
+                } else if (e.key === "ArrowDown") {
+                    e.preventDefault();
+                    const items = getNavigableItems();
+                    if (items.length > 0) {
+                        highlightCmdItem(items, (activeCmdIndex + 1) % items.length);
+                    }
+                } else if (e.key === "ArrowUp") {
+                    e.preventDefault();
+                    const items = getNavigableItems();
+                    if (items.length > 0) {
+                        highlightCmdItem(items, activeCmdIndex <= 0 ? items.length - 1 : activeCmdIndex - 1);
+                    }
+                } else if (e.key === "Enter" && activeCmdIndex >= 0) {
+                    const items = getNavigableItems();
+                    if (items[activeCmdIndex]) {
+                        e.preventDefault();
+                        items[activeCmdIndex].click();
+                    }
                 }
             });
 
             function openSearchModal() {
+                renderQuickCommands(searchInput ? searchInput.value : "");
                 searchOverlay.classList.add("active");
                 document.body.style.overflow = "hidden";
 
@@ -968,6 +1156,9 @@
                 tvList.innerHTML = '<div class="empty-state text-muted small">Type to start searching TV shows...</div>';
                 peopleList.innerHTML = '<div class="empty-state text-muted small">Type to start searching people...</div>';
                 footerAction.classList.add("d-none");
+                if (groupsSection) groupsSection.classList.add("d-none");
+                if (groupsList) groupsList.innerHTML = "";
+                renderQuickCommands("");
             }
 
             function debounce(func, delay) {
@@ -980,10 +1171,18 @@
                 };
             }
 
+            searchInput.addEventListener("input", function(e) {
+                renderQuickCommands(e.target.value);
+            });
+
             searchInput.addEventListener("input", debounce(function(e) {
                 const query = e.target.value.trim();
                 if (query.length < 2) {
-                    resetResults();
+                    moviesList.innerHTML = '<div class="empty-state text-muted small">Type to start searching movies...</div>';
+                    tvList.innerHTML = '<div class="empty-state text-muted small">Type to start searching TV shows...</div>';
+                    peopleList.innerHTML = '<div class="empty-state text-muted small">Type to start searching people...</div>';
+                    footerAction.classList.add("d-none");
+                    if (groupsSection) groupsSection.classList.add("d-none");
                     return;
                 }
                 performSearch(query);
@@ -1081,6 +1280,25 @@
                     });
                 } else {
                     peopleList.innerHTML = '<div class="empty-state text-muted small">No people found.</div>';
+                }
+
+                if (groupsSection && groupsList) {
+                    if (data.groups && data.groups.length > 0) {
+                        hasResults = true;
+                        groupsList.innerHTML = "";
+                        data.groups.forEach(g => {
+                            groupsList.innerHTML += `
+                                <a href="/groups/${g.code}/" class="cmd-action-chip cmd-nav-item">
+                                    <i class="fa-solid fa-users"></i>
+                                    <span>${escapeHTML(g.name)}</span>
+                                </a>
+                            `;
+                        });
+                        groupsSection.classList.remove("d-none");
+                    } else {
+                        groupsSection.classList.add("d-none");
+                        groupsList.innerHTML = "";
+                    }
                 }
 
                 if (hasResults) {
@@ -1435,7 +1653,7 @@
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
-                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]')?.value || ''
+                'X-CSRFToken': csrftoken || document.querySelector('[name=csrfmiddlewaretoken]')?.value || ''
             },
             body: JSON.stringify({ 
                 message: userMsg,
@@ -1457,23 +1675,55 @@
 
             const botDiv = document.createElement('div');
             botDiv.className = 'd-flex gap-2 my-1';
+            const isAuthed = Boolean(data.is_authenticated);
             
             let recsHTML = '';
             if (data.recommendations && data.recommendations.length > 0) {
                 recsHTML = '<div class="d-flex flex-column gap-2.5 mt-3 pt-1">';
                 data.recommendations.forEach(rec => {
                     const detailUrl = rec.media_type === 'tv' ? `/tv/${rec.id}/` : `/movies/${rec.id}/`;
+                    const typeBadge = rec.media_type === 'tv' ? 'TV' : 'Movie';
+                    const yearTag = rec.release_year ? ` &bull; ${escapeHTML(rec.release_year)}` : '';
+                    const isSaved = Boolean(rec.is_saved);
+                    const wlLabel = isSaved ? '<i class="fa-solid fa-check me-1"></i>Saved' : '<i class="fa-solid fa-plus me-1"></i>Watchlist';
+                    const wlStyle = isSaved
+                        ? 'background: rgba(34, 197, 94, 0.18); color: #86efac; border: 1px solid rgba(34, 197, 94, 0.4);'
+                        : 'background: rgba(168, 85, 247, 0.16); color: #e9d5ff; border: 1px solid rgba(168, 85, 247, 0.35);';
+                    const safeTitle = escapeHTML(rec.title);
                     recsHTML += `
                         <div class="d-flex gap-2.5 p-2.5 rounded-3 cinebot-rec-card">
-                            <img src="${rec.poster_url}" alt="${escapeHTML(rec.title)}" style="width: 50px; height: 74px; object-fit: cover; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1);" onerror="this.src='https://images.unsplash.com/photo-1542204172-e7052809f852?q=80&w=400&auto=format&fit=crop';">
+                            <a href="${detailUrl}" class="flex-shrink-0">
+                                <img src="${rec.poster_url}" alt="${safeTitle}" style="width: 52px; height: 78px; object-fit: cover; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1);" onerror="this.src='https://images.unsplash.com/photo-1542204172-e7052809f852?q=80&w=400&auto=format&fit=crop';">
+                            </a>
                             <div class="d-flex flex-column justify-content-between flex-grow-1" style="min-width: 0;">
                                 <div>
-                                    <div class="fw-bold text-white text-truncate" style="font-size: 0.86rem; letter-spacing: -0.1px;">${escapeHTML(rec.title)}</div>
-                                    <div style="font-size: 0.73rem; line-height: 1.35; color: #d1d5db; margin-top: 3px;">${escapeHTML(rec.ai_reason || '')}</div>
+                                    <div class="d-flex align-items-center justify-content-between gap-1">
+                                        <a href="${detailUrl}" class="fw-bold text-white text-truncate text-decoration-none" style="font-size: 0.86rem; letter-spacing: -0.1px;">${safeTitle}</a>
+                                        <span class="badge bg-dark border border-secondary border-opacity-25 flex-shrink-0" style="font-size: 0.62rem; color: #9ca3af;">${typeBadge}${yearTag}</span>
+                                    </div>
+                                    <div style="font-size: 0.72rem; line-height: 1.35; color: #d1d5db; margin-top: 3px;">${escapeHTML(rec.ai_reason || '')}</div>
                                 </div>
-                                <div class="d-flex align-items-center justify-content-between mt-2">
-                                    <span class="badge bg-dark border border-warning border-opacity-30" style="font-size: 0.65rem; color: #f59e0b;"><i class="fa-solid fa-star me-1"></i>${rec.vote_average || '8.5'}</span>
-                                    <a href="${detailUrl}" class="btn btn-sm btn-link text-accent p-0 text-decoration-none fw-bold" style="font-size: 0.74rem;">Details <i class="fa-solid fa-chevron-right ms-0.5"></i></a>
+                                <div class="d-flex flex-wrap align-items-center justify-content-between gap-1 mt-2">
+                                    <div class="d-flex align-items-center gap-1">
+                                        <span class="badge bg-dark border border-warning border-opacity-30" style="font-size: 0.64rem; color: #f59e0b;"><i class="fa-solid fa-star me-1"></i>${rec.vote_average || '8.5'}</span>
+                                        <button type="button"
+                                                class="btn btn-sm rounded-pill px-2 py-0.5 fw-semibold"
+                                                data-saved="${isSaved}"
+                                                data-authed="${isAuthed}"
+                                                onclick="toggleCineBotWatchlist(this, '${rec.id}', '${rec.media_type}')"
+                                                style="font-size: 0.66rem; ${wlStyle}">
+                                            ${wlLabel}
+                                        </button>
+                                        <button type="button"
+                                                class="btn btn-sm rounded-pill px-2 py-0.5"
+                                                data-rec-title="${safeTitle}"
+                                                onclick="sendCineBotQuick('Suggest more titles similar to ' + this.getAttribute('data-rec-title'))"
+                                                title="Find similar titles"
+                                                style="font-size: 0.65rem; background: rgba(255,255,255,0.06); color: #d1d5db; border: 1px solid rgba(255,255,255,0.12);">
+                                            <i class="fa-solid fa-wand-magic-sparkles"></i>
+                                        </button>
+                                    </div>
+                                    <a href="${detailUrl}" class="btn btn-sm btn-link text-accent p-0 text-decoration-none fw-bold" style="font-size: 0.72rem;">Open <i class="fa-solid fa-chevron-right ms-0.5"></i></a>
                                 </div>
                             </div>
                         </div>
@@ -1508,6 +1758,53 @@
             stream.appendChild(errDiv);
             stream.scrollTop = stream.scrollHeight;
         });
+    }
+
+    function toggleCineBotWatchlist(btn, mediaId, mediaType) {
+        if (btn.getAttribute('data-authed') !== 'true') {
+            window.location.href = `{% url 'login' %}?next=${encodeURIComponent(window.location.pathname)}`;
+            return;
+        }
+        const isSaved = btn.getAttribute('data-saved') === 'true';
+        const url = isSaved ? "{% url 'watchlist_delete' %}" : "{% url 'watchlist_add' %}";
+        const formData = new FormData();
+        formData.append('media_id', mediaId);
+        formData.append('media_type', mediaType);
+        btn.disabled = true;
+
+        fetch(url, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': csrftoken || document.querySelector('[name=csrfmiddlewaretoken]')?.value || '',
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            body: formData
+        })
+        .then(r => r.json())
+        .then(res => {
+            if (res.success) {
+                const nowSaved = !isSaved;
+                btn.setAttribute('data-saved', String(nowSaved));
+                if (nowSaved) {
+                    btn.innerHTML = '<i class="fa-solid fa-check me-1"></i>Saved';
+                    btn.style.background = 'rgba(34, 197, 94, 0.18)';
+                    btn.style.color = '#86efac';
+                    btn.style.borderColor = 'rgba(34, 197, 94, 0.4)';
+                } else {
+                    btn.innerHTML = '<i class="fa-solid fa-plus me-1"></i>Watchlist';
+                    btn.style.background = 'rgba(168, 85, 247, 0.16)';
+                    btn.style.color = '#e9d5ff';
+                    btn.style.borderColor = 'rgba(168, 85, 247, 0.35)';
+                }
+                if (typeof showNotification === 'function') showNotification(res.message);
+            } else if (typeof showNotification === 'function') {
+                showNotification('Error: ' + (res.error || 'Could not update watchlist'));
+            }
+        })
+        .catch(() => {
+            if (typeof showNotification === 'function') showNotification('Network error updating watchlist.');
+        })
+        .finally(() => { btn.disabled = false; });
     }
 
     function escapeHTML(str) {

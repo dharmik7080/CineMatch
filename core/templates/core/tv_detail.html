@@ -779,9 +779,21 @@
         <div class="col-8 col-sm-9 col-md">
             <div style="padding-top:0.25rem;">
 
-                <h1 class="detail-title-heading">
+                {% if tv_show.clear_logo_url %}
+                <div class="detail-clearlogo-wrap mb-3">
+                    <img src="{{ tv_show.clear_logo_url }}"
+                         alt="{{ tv_show.title }}"
+                         class="detail-clearlogo-img"
+                         onerror="this.parentElement.classList.add('d-none'); document.getElementById('detail-text-title').classList.remove('d-none');">
+                </div>
+                <h1 id="detail-text-title" class="detail-title-heading d-none">
                     {{ tv_show.title }}
                 </h1>
+                {% else %}
+                <h1 id="detail-text-title" class="detail-title-heading">
+                    {{ tv_show.title }}
+                </h1>
+                {% endif %}
 
                 <div class="metadata-bar-glass">
                     {% if tv_show.first_air_date %}
@@ -800,6 +812,13 @@
                     <span class="meta-pill">
                         <i class="fa-solid fa-hashtag"></i>
                         {{ tv_show.number_of_episodes }} Episode{{ tv_show.number_of_episodes|pluralize }}
+                    </span>
+                    {% endif %}
+                    {% if tv_show.episode_runtime and tv_show.episode_runtime > 0 %}
+                    <span class="meta-pill" title="Estimated finish time for one episode if started right now">
+                        <i class="fa-regular fa-clock"></i>
+                        {{ tv_show.episode_runtime }}m/ep
+                        <span id="tv-ends-at" class="ends-at-pill"></span>
                     </span>
                     {% endif %}
                     {% if omdb_data %}
@@ -2424,5 +2443,11 @@ function dismissRecommendation(btn, mediaId, mediaType) {
         console.error("Error dismissing recommendation:", err);
     });
 }
+
+document.addEventListener("DOMContentLoaded", function() {
+    if (typeof initEndsAtClock === 'function') {
+        initEndsAtClock('tv-ends-at', Number("{{ tv_show.episode_runtime|default:0 }}"), 'Ep ends');
+    }
+});
 </script>
 {% endblock %}

@@ -229,3 +229,191 @@ class ContinueWatchingSyncTests(TestCase):
         self.assertEqual(tv_log.season, 1)
         self.assertEqual(tv_log.episode, 2)
         self.assertEqual(tv_log.episode_title, 'Trust Fall')
+
+
+class ClearLogoAndUiPolishTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(username='polish_user', password='password')
+        self.client.login(username='polish_user', password='password')
+
+    def test_extract_clear_logo_prefers_english_png(self):
+        from core.utils import extract_clear_logo_url
+
+        payload = {
+            'images': {
+                'logos': [
+                    {'file_path': '/fr_logo.png', 'iso_639_1': 'fr', 'vote_average': 9.0, 'width': 800},
+                    {'file_path': '/en_logo.svg', 'iso_639_1': 'en', 'vote_average': 9.0, 'width': 800},
+                    {'file_path': '/en_logo.png', 'iso_639_1': 'en', 'vote_average': 5.0, 'width': 500},
+                ]
+            }
+        }
+        self.assertEqual(
+            extract_clear_logo_url(payload),
+            'https://image.tmdb.org/t/p/w500/en_logo.png',
+        )
+        self.assertEqual(extract_clear_logo_url({}), '')
+
+    def test_universal_search_includes_matching_watch_groups(self):
+        from core.models import WatchGroup
+
+        group = WatchGroup.objects.create(name='Sci-Fi Friday', creator=self.user)
+        group.members.add(self.user)
+        with patch('core.views.get_resilient_session') as mock_sess:
+            mock_resp = mock_sess.return_value.get.return_value
+            mock_resp.status_code = 200
+            mock_resp.json.return_value = {'results': []}
+            response = self.client.get(reverse('universal_search'), {'q': 'Sci-Fi'})
+
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(len(data['groups']), 1)
+        self.assertEqual(data['groups'][0]['name'], 'Sci-Fi Friday')
+
+    def test_analytics_wrapped_context_and_streaks(self):
+        from core.models import CachedMedia, MovieWatchlist
+
+        CachedMedia.objects.create(
+            media_id=27205,
+            media_type='movie',
+            data={
+                'genres': [{'name': 'Sci-Fi'}],
+                'release_date': '2010-07-16',
+                'credits': {
+                    'cast': [{'id': 6193, 'name': 'Leonardo DiCaprio', 'profile_path': '/leo.jpg'}],
+                    'crew': [{'id': 525, 'name': 'Christopher Nolan', 'job': 'Director', 'profile_path': '/nolan.jpg'}],
+                },
+            },
+        )
+        MovieWatchlist.objects.create(user=self.user, media_id=27205, media_type='movie')
+        response = self.client.get(reverse('analytics_dashboard'))
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('wrapped', response.context)
+        wrapped = response.context['wrapped']
+        self.assertEqual(wrapped['top_genre'], 'Sci-Fi')
+        self.assertEqual(wrapped['top_actors'][0]['name'], 'Leonardo DiCaprio')
+        self.assertEqual(wrapped['top_directors'][0]['name'], 'Christopher Nolan')
+        self.assertGreaterEqual(wrapped['longest_streak'], 1)
+        self.assertContains(response, 'CINEMATCH WRAPPED')
+
+    def test_cinebot_returns_saved_state_and_year(self):
+        import json
+        from core.models import MovieWatchlist
+
+        MovieWatchlist.objects.create(user=self.user, media_id=27205, media_type='movie')
+        with patch('core.views.get_resilient_session') as mock_sess:
+            gemini_resp = type('Resp', (), {
+                'status_code': 200,
+                'json': lambda _self: {
+                    'candidates': [{
+                        'content': {
+                            'parts': [{
+                                'text': '{"reply": "Try Inception!", "recommendations": [{"title": "Inception", "media_type": "movie", "ai_reason": "Mind-bending."}]}'
+                            }]
+                        }
+                    }]
+                },
+            })()
+            tmdb_resp = type('Resp', (), {
+                'status_code': 200,
+                'json': lambda _self: {
+                    'results': [{
+                        'id': 27205,
+                        'media_type': 'movie',
+                        'vote_average': 8.4,
+                        'release_date': '2010-07-16',
+                        'poster_path': '/inc.jpg',
+                    }]
+                },
+            })()
+            mock_sess.return_value.post.return_value = gemini_resp
+            mock_sess.return_value.get.return_value = tmdb_resp
+
+            response = self.client.post(
+                reverse('cinebot_chat_api'),
+                data=json.dumps({'message': 'mind bending movie'}),
+                content_type='application/json',
+            )
+
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertTrue(data['is_authenticated'])
+        self.assertEqual(data['recommendations'][0]['release_year'], '2010')
+        self.assertTrue(data['recommendations'][0]['is_saved'])
+
+    @patch('core.views.get_resilient_session')
+    def test_movie_and_tv_detail_render_clearlogo_and_ends_at(self, mock_sess):
+        from core.models import CachedMedia
+
+        CachedMedia.objects.create(
+            media_id=27205,
+            media_type='movie',
+            data={
+                'id': 27205,
+                'imdb_id': 'tt1375666',
+                'title': 'Inception',
+                'overview': 'Dream heist.',
+                'release_date': '2010-07-16',
+                'runtime': 148,
+                'vote_average': 8.4,
+                'genres': [{'name': 'Action'}],
+                'poster_path': '/poster.jpg',
+                'backdrop_path': '/backdrop.jpg',
+                'images': {
+                    'logos': [{'file_path': '/inception_logo.png', 'iso_639_1': 'en', 'vote_average': 8.0, 'width': 600}],
+                    'backdrops': [],
+                },
+                'credits': {'cast': [], 'crew': []},
+                'videos': {'results': []},
+                'watch/providers': {'results': {}},
+                'similar': {'results': []},
+                'reviews': {'results': []},
+                'external_ids': {},
+                'keywords': {'keywords': []},
+            },
+        )
+        CachedMedia.objects.create(
+            media_id=1396,
+            media_type='tv',
+            data={
+                'id': 1396,
+                'name': 'Breaking Bad',
+                'overview': 'Chemistry teacher turns cook.',
+                'first_air_date': '2008-01-20',
+                'number_of_seasons': 5,
+                'number_of_episodes': 62,
+                'episode_run_time': [47],
+                'vote_average': 8.9,
+                'genres': [{'name': 'Drama'}],
+                'poster_path': '/bb_poster.jpg',
+                'backdrop_path': '/bb_backdrop.jpg',
+                'images': {
+                    'logos': [{'file_path': '/bb_logo.png', 'iso_639_1': 'en', 'vote_average': 9.0, 'width': 600}],
+                    'backdrops': [],
+                },
+                'credits': {'cast': [], 'crew': []},
+                'videos': {'results': []},
+                'watch/providers': {'results': {}},
+                'similar': {'results': []},
+                'reviews': {'results': []},
+                'external_ids': {'imdb_id': 'tt0903747'},
+                'keywords': {'results': []},
+                'seasons': [{'season_number': 1, 'name': 'Season 1', 'episode_count': 7}],
+            },
+        )
+
+        mock_resp = mock_sess.return_value.get.return_value
+        mock_resp.status_code = 200
+        mock_resp.json.return_value = {}
+
+        movie_res = self.client.get(reverse('movie_detail', kwargs={'movie_id': 27205}))
+        self.assertEqual(movie_res.status_code, 200)
+        self.assertContains(movie_res, 'https://image.tmdb.org/t/p/w500/inception_logo.png')
+        self.assertContains(movie_res, 'id="movie-ends-at"')
+        self.assertContains(movie_res, 'initEndsAtClock')
+
+        tv_res = self.client.get(reverse('tv_show_detail', kwargs={'series_id': 1396}))
+        self.assertEqual(tv_res.status_code, 200)
+        self.assertContains(tv_res, 'https://image.tmdb.org/t/p/w500/bb_logo.png')
+        self.assertContains(tv_res, 'id="tv-ends-at"')
+        self.assertContains(tv_res, '47m/ep')

@@ -209,6 +209,33 @@ def get_provider_deep_link(provider_name, media_title, media_type='movie', media
         return f"https://www.themoviedb.org/{media_type}/{media_id}/watch?locale=IN"
 
 
+def extract_clear_logo_url(data):
+    """
+    Selects the best transparent ClearLogo URL (preferring English PNG) from TMDB's images.logos payload.
+    """
+    if not isinstance(data, dict):
+        return ''
+    logos = data.get('images', {}).get('logos', [])
+    if not logos or not isinstance(logos, list):
+        return ''
+
+    valid_logos = [logo for logo in logos if isinstance(logo, dict) and logo.get('file_path')]
+    if not valid_logos:
+        return ''
+
+    def logo_rank(logo):
+        fp = (logo.get('file_path') or '').lower()
+        iso = (logo.get('iso_639_1') or '').lower()
+        lang_score = 2 if iso == 'en' else (1 if not iso else 0)
+        ext_score = 1 if fp.endswith('.png') else 0
+        vote = logo.get('vote_average') or 0
+        width = logo.get('width') or 0
+        return (lang_score, ext_score, vote, width)
+
+    best = max(valid_logos, key=logo_rank)
+    return f"https://image.tmdb.org/t/p/w500{best['file_path']}"
+
+
 from datetime import datetime
 
 def get_daily_trending_movies(force_refresh=False):

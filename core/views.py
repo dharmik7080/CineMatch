@@ -30,7 +30,7 @@ from .models import (
     UserReview, RecommendationFeedback,
 )
 from .tmdb_api import TMDBClient
-from core.utils import TMDB_GENRE_MAP, get_resilient_session
+from core.utils import TMDB_GENRE_MAP, get_resilient_session, extract_clear_logo_url
 
 # ======================================================================
 # Global Memory Cache System (Unit 9.2 & 7 Optimization)
@@ -1571,6 +1571,190 @@ def get_user_persona(stats):
             'icon': 'fa-ticket'
         }
 
+def get_wrapped_stats(user, stats, persona):
+    """
+    Computes CineMatch Wrapped highlights from the user's cached media history:
+    top actors, top directors/creators, binge streak, top genre, and activity counts.
+    """
+    from collections import Counter
+    from datetime import timedelta
+    from django.utils import timezone
+    from core.models import (
+        CachedMedia, ContinueWatching, MediaReview, MovieWatchlist,
+        UserWatchProgress, WatchedHistory,
+    )
+
+    if not user or not user.is_authenticated:
+        return {
+            'top_genre': 'Action',
+            'top_actors': [],
+            'top_directors': [],
+            'current_streak': 0,
+            'longest_streak': 0,
+            'active_days': 0,
+            'watchlist_count': 0,
+            'reviews_count': 0,
+            'top_decade': '2020s',
+            'year': timezone.now().year,
+        }
+
+    watchlist_qs = MovieWatchlist.objects.filter(user=user)
+    progress_qs = UserWatchProgress.objects.filter(user=user)
+    cw_qs = ContinueWatching.objects.filter(user=user)
+    hist_qs = WatchedHistory.objects.filter(user=user)
+    reviews_qs = MediaReview.objects.filter(user=user)
+
+    media_pairs = set()
+    for mid, mtype in watchlist_qs.values_list('media_id', 'media_type'):
+        media_pairs.add((int(mid), mtype))
+    for mid, mtype in progress_qs.values_list('media_id', 'media_type'):
+        media_pairs.add((int(mid), mtype))
+    for mid, mtype in cw_qs.values_list('media_id', 'media_type'):
+        try:
+            media_pairs.add((int(mid), mtype))
+        except (TypeError, ValueError):
+            pass
+    for mid in hist_qs.values_list('movie_id', flat=True):
+        media_pairs.add((int(mid), 'movie'))
+
+    actor_counts = Counter()
+    actor_meta = {}
+    director_counts = Counter()
+    director_meta = {}
+    genre_counts = Counter(stats.get('genre_distribution') or {})
+    decade_counts = Counter()
+
+    if media_pairs:
+        all_ids = [pair[0] for pair in media_pairs]
+        cached_items = CachedMedia.objects.filter(media_id__in=all_ids)
+        for item in cached_items:
+            if (item.media_id, item.media_type) not in media_pairs:
+                continue
+            payload = item.data or {}
+            for g in payload.get('genres', []):
+                gname = g.get('name') if isinstance(g, dict) else g
+                if gname:
+                    genre_counts[gname] += 1
+
+            rel_date = payload.get('release_date') or payload.get('first_air_date') or ''
+            if len(rel_date) >= 4 and rel_date[:4].isdigit():
+                decade = f"{(int(rel_date[:4]) // 10) * 10}s"
+                decade_counts[decade] += 1
+
+            credits_data = payload.get('credits', {})
+            for member in credits_data.get('cast', [])[:5]:
+                pid = member.get('id')
+                pname = member.get('name')
+                if pid and pname:
+                    actor_counts[pid] += 1
+                    if pid not in actor_meta:
+                        pp = member.get('profile_path') or ''
+                        actor_meta[pid] = {
+                            'id': pid,
+                            'name': pname,
+                            'profile_url': (
+                                f"https://image.tmdb.org/t/p/w185{pp}"
+                                if pp else f"https://ui-avatars.com/api/?name={urllib.parse.quote_plus(pname)}&background=2d1b4e&color=c084fc"
+                            ),
+                        }
+
+            crew_seen = set()
+            for member in credits_data.get('crew', []):
+                job = member.get('job', '')
+                if job in ('Director', 'Executive Producer', 'Showrunner'):
+                    pid = member.get('id')
+                    pname = member.get('name')
+                    if pid and pname and pid not in crew_seen:
+                        crew_seen.add(pid)
+                        director_counts[pid] += 1
+                        if pid not in director_meta:
+                            pp = member.get('profile_path') or ''
+                            director_meta[pid] = {
+                                'id': pid,
+                                'name': pname,
+                                'role': job,
+                                'profile_url': (
+                                    f"https://image.tmdb.org/t/p/w185{pp}"
+                                    if pp else f"https://ui-avatars.com/api/?name={urllib.parse.quote_plus(pname)}&background=1e1b4b&color=93c5fd"
+                                ),
+                            }
+
+            for creator in payload.get('created_by', []):
+                pid = creator.get('id')
+                pname = creator.get('name')
+                if pid and pname and pid not in crew_seen:
+                    crew_seen.add(pid)
+                    director_counts[pid] += 1
+                    if pid not in director_meta:
+                        pp = creator.get('profile_path') or ''
+                        director_meta[pid] = {
+                            'id': pid,
+                            'name': pname,
+                            'role': 'Creator',
+                            'profile_url': (
+                                f"https://image.tmdb.org/t/p/w185{pp}"
+                                if pp else f"https://ui-avatars.com/api/?name={urllib.parse.quote_plus(pname)}&background=1e1b4b&color=93c5fd"
+                            ),
+                        }
+
+    top_actors = [{**actor_meta[pid], 'count': cnt} for pid, cnt in actor_counts.most_common(3)]
+    top_directors = [{**director_meta[pid], 'count': cnt} for pid, cnt in director_counts.most_common(2)]
+
+    # Activity Dates & Binge Streak calculation
+    activity_dates = set()
+    for qs, field in (
+        (progress_qs, 'updated_at'),
+        (cw_qs, 'last_watched'),
+        (hist_qs, 'watched_at'),
+        (watchlist_qs, 'added_at'),
+        (reviews_qs, 'created_at'),
+    ):
+        for dt in qs.values_list(field, flat=True):
+            if dt:
+                activity_dates.add(timezone.localtime(dt).date() if timezone.is_aware(dt) else dt.date())
+
+    sorted_dates = sorted(activity_dates)
+    longest_streak = 0
+    run = 0
+    prev = None
+    for d in sorted_dates:
+        if prev and (d - prev) == timedelta(days=1):
+            run += 1
+        else:
+            run = 1
+        if run > longest_streak:
+            longest_streak = run
+        prev = d
+
+    today = timezone.localdate()
+    current_streak = 0
+    if sorted_dates and sorted_dates[-1] in (today, today - timedelta(days=1)):
+        cur = sorted_dates[-1]
+        date_set = set(sorted_dates)
+        while cur in date_set:
+            current_streak += 1
+            cur -= timedelta(days=1)
+
+    top_genre = genre_counts.most_common(1)[0][0] if genre_counts else 'Cinema Explorer'
+    top_decade = decade_counts.most_common(1)[0][0] if decade_counts else '2020s'
+
+    if not stats.get('genre_distribution') and genre_counts:
+        stats['genre_distribution'] = dict(genre_counts.most_common(7))
+
+    return {
+        'top_genre': top_genre,
+        'top_actors': top_actors,
+        'top_directors': top_directors,
+        'current_streak': current_streak,
+        'longest_streak': longest_streak,
+        'active_days': len(sorted_dates),
+        'watchlist_count': watchlist_qs.count(),
+        'reviews_count': reviews_qs.count(),
+        'top_decade': top_decade,
+        'year': today.year,
+    }
+
+
 # ======================================================================
 # Interactive Analytics Dashboard View
 # ======================================================================
@@ -1580,7 +1764,7 @@ def analytics_dashboard(request):
     from django.core.cache import cache
     
     user = request.user
-    cache_key = f"analytics_dash_user_v4_{user.id if user.is_authenticated else 'anon'}"
+    cache_key = f"analytics_dash_user_v5_{user.id if user.is_authenticated else 'anon'}"
     
     try:
         cached_context = cache.get(cache_key)
@@ -1598,7 +1782,7 @@ def analytics_dashboard(request):
     except Exception:
         watchlist_movies = []
     
-    # ── CALCULATE STATS & PERSONA ──
+    # ── CALCULATE STATS, PERSONA & WRAPPED ──
     try:
         stats = get_user_stats(user)
         persona = get_user_persona(stats)
@@ -1615,6 +1799,23 @@ def analytics_dashboard(request):
             'title': 'The Cinephile Explorer',
             'desc': 'A balanced viewer exploring a wide variety of cinematic gems.',
             'icon': 'fa-ticket'
+        }
+
+    try:
+        wrapped = get_wrapped_stats(user, stats, persona)
+    except Exception as we:
+        print(f"[ANALYTICS WRAPPED WARNING] Failed to build wrapped stats: {we}")
+        wrapped = {
+            'top_genre': 'Cinema Explorer',
+            'top_actors': [],
+            'top_directors': [],
+            'current_streak': 0,
+            'longest_streak': 0,
+            'active_days': 0,
+            'watchlist_count': 0,
+            'reviews_count': 0,
+            'top_decade': '2020s',
+            'year': 2026,
         }
     
     # ── PLOTLY PIE CHART ──
@@ -1696,6 +1897,7 @@ def analytics_dashboard(request):
         'network_img': network_base64,
         'stats': stats,
         'persona': persona,
+        'wrapped': wrapped,
         'pie_json': pie_json,
         'gauge_json': gauge_json,
     }
@@ -1912,6 +2114,7 @@ def movie_detail_view(request, movie_id):
                 'id':            data.get('id', movie_id),
                 'imdb_id':       data.get('imdb_id'),
                 'title':         data.get('title', 'Unknown Title'),
+                'clear_logo_url': extract_clear_logo_url(data),
                 'overview':      data.get('overview', ''),
                 'release_date':  data.get('release_date', ''),
                 'runtime':       raw_runtime,
@@ -2514,11 +2717,21 @@ def tv_detail_view(request, series_id):
 
             poster_path = data.get('poster_path') or ''
             backdrop_path = data.get('backdrop_path') or ''
+            ep_runtimes = data.get('episode_run_time') or []
+            episode_runtime = (
+                ep_runtimes[0]
+                if ep_runtimes and isinstance(ep_runtimes[0], int) and ep_runtimes[0] > 0
+                else (data.get('last_episode_to_air') or {}).get('runtime')
+                or (data.get('next_episode_to_air') or {}).get('runtime')
+                or 0
+            )
 
             tv_show = {
                 'id':                 data.get('id', series_id),
                 'imdb_id':            imdb_id,
                 'title':              data.get('name', 'Unknown Title'),
+                'clear_logo_url':     extract_clear_logo_url(data),
+                'episode_runtime':    episode_runtime,
                 'overview':           data.get('overview', ''),
                 'first_air_date':     data.get('first_air_date', ''),
                 'number_of_seasons':  data.get('number_of_seasons', 0),
@@ -3619,16 +3832,29 @@ def submit_review(request, movie_id):
 
 def universal_search(request):
     """
-    Query the TMDB /search/multi API using client headers.
-    Groups results into 'Movies', 'TV Shows', and 'People'.
+    Query the TMDB /search/multi API using client headers and matching user Watch Groups.
+    Groups results into 'Movies', 'TV Shows', 'People', and 'Groups'.
     """
     from django.http import JsonResponse
+    from django.db.models import Q
     import urllib.parse
     from .tmdb_api import TMDBClient
+    from .models import WatchGroup
     
     query = request.GET.get('q', '').strip()
     if not query:
-        return JsonResponse({'movies': [], 'tv_shows': [], 'people': []})
+        return JsonResponse({'movies': [], 'tv_shows': [], 'people': [], 'groups': []})
+
+    matching_groups = []
+    if request.user.is_authenticated:
+        try:
+            qs = WatchGroup.objects.filter(
+                Q(creator=request.user) | Q(members=request.user),
+                name__icontains=query
+            ).distinct()[:4]
+            matching_groups = [{'name': g.name, 'code': str(g.invite_code)} for g in qs]
+        except Exception:
+            matching_groups = []
 
     client = TMDBClient()
     url = f"{client.base_url}/search/multi"
@@ -3682,7 +3908,8 @@ def universal_search(request):
         return JsonResponse({
             'movies': movies[:5],
             'tv_shows': tv_shows[:5],
-            'people': people[:5]
+            'people': people[:5],
+            'groups': matching_groups,
         })
     except Exception as e:
         print(f"[UNIVERSAL SEARCH] Error: {e}")
@@ -4968,6 +5195,7 @@ Output ONLY valid JSON."""
         tmdb_id = None
         poster_url = "https://images.unsplash.com/photo-1542204172-e7052809f852?q=80&w=400&auto=format&fit=crop"
         vote_avg = 8.5
+        release_year = ""
 
         try:
             clean_q = urllib.parse.quote(title)
@@ -4991,6 +5219,7 @@ Output ONLY valid JSON."""
                     tmdb_id = match.get('id')
                     vote_avg = round(match.get('vote_average', 0.0), 1) or 8.5
                     mtype = requested_media_type or match.get('media_type', mtype)
+                    release_year = (match.get('release_date') or match.get('first_air_date') or '')[:4]
                     if match.get('poster_path'):
                         poster_url = f"https://image.tmdb.org/t/p/w500{match.get('poster_path')}"
         except Exception as te:
@@ -5002,6 +5231,7 @@ Output ONLY valid JSON."""
             'media_type': mtype,
             'poster_url': poster_url,
             'vote_average': vote_avg,
+            'release_year': release_year,
             'ai_reason': item.get('ai_reason', 'Highly recommended by CineBot AI!')
         }
 
@@ -5011,9 +5241,20 @@ Output ONLY valid JSON."""
         resolved_results = list(executor.map(resolve_tmdb_item, raw_recs[:4]))
         final_recommendations = [r for r in resolved_results if r is not None]
 
+    saved_pairs = set()
+    if request.user.is_authenticated and final_recommendations:
+        rec_ids = [r['id'] for r in final_recommendations]
+        saved_pairs = set(
+            MovieWatchlist.objects.filter(user=request.user, media_id__in=rec_ids)
+            .values_list('media_id', 'media_type')
+        )
+    for rec in final_recommendations:
+        rec['is_saved'] = (rec['id'], rec['media_type']) in saved_pairs
+
     return JsonResponse({
         'success': True,
         'reply': reply_text,
+        'is_authenticated': request.user.is_authenticated,
         'recommendations': final_recommendations
     })
 

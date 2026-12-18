@@ -886,9 +886,21 @@
         <div class="col-8 col-sm-9 col-md">
             <div style="padding-top:0.25rem;">
 
-                <h1 class="detail-title-heading">
+                {% if movie.clear_logo_url %}
+                <div class="detail-clearlogo-wrap mb-3">
+                    <img src="{{ movie.clear_logo_url }}"
+                         alt="{{ movie.title }}"
+                         class="detail-clearlogo-img"
+                         onerror="this.parentElement.classList.add('d-none'); document.getElementById('detail-text-title').classList.remove('d-none');">
+                </div>
+                <h1 id="detail-text-title" class="detail-title-heading d-none">
                     {{ movie.title }}
                 </h1>
+                {% else %}
+                <h1 id="detail-text-title" class="detail-title-heading">
+                    {{ movie.title }}
+                </h1>
+                {% endif %}
 
                 <div class="metadata-bar-glass">
                     {% if movie.release_date %}
@@ -898,9 +910,10 @@
                     </span>
                     {% endif %}
                     {% if movie.runtime and movie.runtime > 0 %}
-                    <span class="meta-pill">
+                    <span class="meta-pill" title="Estimated finish time if started right now">
                         <i class="fa-regular fa-clock"></i>
                         {% if movie.formatted_runtime %}{{ movie.formatted_runtime }}{% else %}{{ movie.runtime }} min{% endif %}
+                        <span id="movie-ends-at" class="ends-at-pill"></span>
                     </span>
                     {% endif %}
                     {% if omdb_data %}
@@ -2439,6 +2452,10 @@ document.addEventListener("DOMContentLoaded", function () {
             localStorage.setItem("cinematch_user_city", newCity);
             updateCityLinks(newCity);
         });
+    }
+
+    if (typeof initEndsAtClock === 'function') {
+        initEndsAtClock('movie-ends-at', Number("{{ movie.runtime|default:0 }}"), 'Ends');
     }
 });
 </script>

@@ -47,6 +47,54 @@
         background-color: #07070b;
         border: 1px solid rgba(255,255,255,0.05);
     }
+
+    .wrapped-card {
+        position: relative;
+        overflow: hidden;
+        background: radial-gradient(circle at top right, rgba(168, 85, 247, 0.22), transparent 55%),
+                    radial-gradient(circle at bottom left, rgba(59, 130, 246, 0.16), transparent 55%),
+                    linear-gradient(135deg, rgba(17, 17, 27, 0.96) 0%, rgba(10, 10, 16, 0.98) 100%);
+        border: 1px solid rgba(168, 85, 247, 0.35);
+        border-radius: 24px;
+        padding: 2rem;
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5), 0 0 40px rgba(168, 85, 247, 0.08);
+    }
+
+    .wrapped-stat-tile {
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 16px;
+        padding: 1rem;
+        height: 100%;
+    }
+
+    .wrapped-person-chip {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.65rem 0.85rem;
+        border-radius: 14px;
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        text-decoration: none;
+        color: #ffffff;
+        transition: all 0.25s ease;
+    }
+
+    .wrapped-person-chip:hover {
+        background: rgba(168, 85, 247, 0.14);
+        border-color: rgba(168, 85, 247, 0.45);
+        transform: translateY(-2px);
+        color: #ffffff;
+    }
+
+    .wrapped-person-chip img {
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        object-fit: cover;
+        border: 2px solid rgba(168, 85, 247, 0.4);
+    }
 {% endblock %}
 
 {% block content %}
@@ -54,8 +102,110 @@
 
     <!-- Header Panel -->
     <div class="dashboard-header text-center">
-        <h1 class="fw-extrabold mb-2"><i class="fa-solid fa-chart-line text-accent me-2"></i>CineMatch Analytics</h1>
-        <p class="text-secondary mb-0">Academic verification statistics and visual metrics mapping (Unit 2 visualization criteria).</p>
+        <h1 class="fw-extrabold mb-2"><i class="fa-solid fa-chart-line text-accent me-2"></i>CineMatch Analytics &amp; Wrapped</h1>
+        <p class="text-secondary mb-0">Your personal viewing highlights, binge streaks, and data science taste visualizations.</p>
+    </div>
+
+    <!-- ── CINEMATCH WRAPPED SHAREABLE SUMMARY ── -->
+    <div class="wrapped-card mb-4">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+            <div>
+                <span class="badge rounded-pill px-3 py-1.5 mb-2" style="background: rgba(168, 85, 247, 0.18); color: #e9d5ff; border: 1px solid rgba(168, 85, 247, 0.4); font-size: 0.75rem; letter-spacing: 0.06em;">
+                    <i class="fa-solid fa-wand-magic-sparkles me-1"></i> CINEMATCH WRAPPED {{ wrapped.year }}
+                </span>
+                <h2 class="fw-extrabold text-white mb-1">{{ request.user.username }}'s Cinema Story</h2>
+                <p class="text-secondary mb-0 small">Built from your watch history, watchlist, and playback progress.</p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-outline-light btn-sm rounded-pill px-3" onclick="copyWrappedSummary()">
+                    <i class="fa-regular fa-copy me-1.5"></i> Copy Summary
+                </button>
+                <button type="button" class="btn btn-glow btn-sm rounded-pill px-3" onclick="downloadWrappedCard()">
+                    <i class="fa-solid fa-download me-1.5"></i> Download Share Card
+                </button>
+            </div>
+        </div>
+
+        <div class="row g-3 mb-4">
+            <div class="col-6 col-md-3">
+                <div class="wrapped-stat-tile">
+                    <div class="text-secondary small mb-1"><i class="fa-solid fa-fire text-warning me-1"></i> Binge Streak</div>
+                    <div class="fs-4 fw-bold text-white">{{ wrapped.longest_streak }} day{{ wrapped.longest_streak|pluralize }}</div>
+                    <div class="text-secondary" style="font-size: 0.74rem;">Current: {{ wrapped.current_streak }}d &bull; Active: {{ wrapped.active_days }}d</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="wrapped-stat-tile">
+                    <div class="text-secondary small mb-1"><i class="fa-solid fa-masks-theater text-accent me-1"></i> Top Genre</div>
+                    <div class="fs-4 fw-bold text-white text-truncate" title="{{ wrapped.top_genre }}">{{ wrapped.top_genre }}</div>
+                    <div class="text-secondary" style="font-size: 0.74rem;">Favorite Era: {{ wrapped.top_decade }}</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="wrapped-stat-tile">
+                    <div class="text-secondary small mb-1"><i class="fa-solid fa-clock text-info me-1"></i> Total Streamed</div>
+                    <div class="fs-4 fw-bold text-white">{{ stats.total_watchtime_hours }} hrs</div>
+                    <div class="text-secondary" style="font-size: 0.74rem;">{{ stats.movies_watched_count }} title{{ stats.movies_watched_count|pluralize }} logged</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="wrapped-stat-tile">
+                    <div class="text-secondary small mb-1"><i class="fa-solid fa-bookmark text-success me-1"></i> Collection</div>
+                    <div class="fs-4 fw-bold text-white">{{ wrapped.watchlist_count }} saved</div>
+                    <div class="text-secondary" style="font-size: 0.74rem;">{{ wrapped.reviews_count }} review{{ wrapped.reviews_count|pluralize }} posted</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-lg-6">
+                <h6 class="text-uppercase text-secondary fw-bold mb-2.5" style="font-size: 0.74rem; letter-spacing: 0.08em;">
+                    <i class="fa-solid fa-star text-warning me-1"></i> Your Top Cast Stars
+                </h6>
+                {% if wrapped.top_actors %}
+                <div class="d-flex flex-column gap-2">
+                    {% for actor in wrapped.top_actors %}
+                    <a href="{% url 'person_profile' actor.id %}" class="wrapped-person-chip">
+                        <img src="{{ actor.profile_url }}" alt="{{ actor.name }}" loading="lazy">
+                        <div class="flex-grow-1" style="min-width: 0;">
+                            <div class="fw-bold text-truncate">{{ actor.name }}</div>
+                            <div class="text-secondary small">Appears in {{ actor.count }} of your titles</div>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-secondary small"></i>
+                    </a>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="wrapped-stat-tile text-secondary small">
+                    Save or watch a few movies &amp; shows to unlock your favorite actors.
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="col-lg-6">
+                <h6 class="text-uppercase text-secondary fw-bold mb-2.5" style="font-size: 0.74rem; letter-spacing: 0.08em;">
+                    <i class="fa-solid fa-clapperboard text-accent me-1"></i> Favorite Directors &amp; Creators
+                </h6>
+                {% if wrapped.top_directors %}
+                <div class="d-flex flex-column gap-2">
+                    {% for director in wrapped.top_directors %}
+                    <a href="{% url 'person_profile' director.id %}" class="wrapped-person-chip">
+                        <img src="{{ director.profile_url }}" alt="{{ director.name }}" loading="lazy">
+                        <div class="flex-grow-1" style="min-width: 0;">
+                            <div class="fw-bold text-truncate">{{ director.name }}</div>
+                            <div class="text-secondary small">{{ director.role }} &bull; {{ director.count }} title{{ director.count|pluralize }}</div>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-secondary small"></i>
+                    </a>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="wrapped-stat-tile text-secondary small">
+                    Save or watch a few movies &amp; shows to unlock your top directors &amp; creators.
+                </div>
+                {% endif %}
+            </div>
+        </div>
     </div>
 
     <!-- ── PERSONALIZED USER INSIGHTS & STATS (PLOTLY) ── -->
@@ -198,5 +348,93 @@
             var pieData = {{ pie_json|safe }};
             Plotly.newPlot('plotly-genre-pie', pieData.data, pieData.layout, {responsive: true, displayModeBar: false});
         });
+
+        function copyWrappedSummary() {
+            const summary = [
+                "🎬 CineMatch Wrapped {{ wrapped.year }} — {{ request.user.username|escapejs }}",
+                "🎭 Persona: {{ persona.title|escapejs }}",
+                "🍿 Top Genre: {{ wrapped.top_genre|escapejs }} ({{ wrapped.top_decade|escapejs }})",
+                "⏱️ Watch Time: {{ stats.total_watchtime_hours }} hrs ({{ stats.movies_watched_count }} titles)",
+                "🔥 Best Binge Streak: {{ wrapped.longest_streak }} days",
+                {% if wrapped.top_actors %}"⭐ Top Star: {{ wrapped.top_actors.0.name|escapejs }}",{% endif %}
+                {% if wrapped.top_directors %}"🎥 Top Creator: {{ wrapped.top_directors.0.name|escapejs }}",{% endif %}
+            ].join("\n");
+
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(summary).then(() => {
+                    if (typeof showNotification === 'function') showNotification("Wrapped summary copied to clipboard!");
+                });
+            } else {
+                alert(summary);
+            }
+        }
+
+        function downloadWrappedCard() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1080;
+            canvas.height = 1080;
+            const ctx = canvas.getContext('2d');
+
+            const grad = ctx.createLinearGradient(0, 0, 1080, 1080);
+            grad.addColorStop(0, '#0f0722');
+            grad.addColorStop(0.5, '#090910');
+            grad.addColorStop(1, '#081426');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 1080, 1080);
+
+            ctx.strokeStyle = 'rgba(168, 85, 247, 0.5)';
+            ctx.lineWidth = 4;
+            ctx.strokeRect(48, 48, 984, 984);
+
+            ctx.fillStyle = '#c084fc';
+            ctx.font = 'bold 28px Inter, system-ui, sans-serif';
+            ctx.fillText('CINEMATCH WRAPPED {{ wrapped.year }}', 96, 130);
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 62px Inter, system-ui, sans-serif';
+            ctx.fillText("{{ request.user.username|escapejs }}", 96, 215);
+
+            ctx.fillStyle = '#d1d5db';
+            ctx.font = '32px Inter, system-ui, sans-serif';
+            ctx.fillText("{{ persona.title|escapejs }}", 96, 275);
+
+            const tiles = [
+                ['TOP GENRE', "{{ wrapped.top_genre|escapejs }}"],
+                ['WATCH TIME', "{{ stats.total_watchtime_hours }} hrs"],
+                ['BEST STREAK', "{{ wrapped.longest_streak }} days"],
+                ['FAVORITE ERA', "{{ wrapped.top_decade|escapejs }}"],
+            ];
+            tiles.forEach((tile, idx) => {
+                const col = idx % 2;
+                const row = Math.floor(idx / 2);
+                const x = 96 + col * 460;
+                const y = 350 + row * 200;
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+                ctx.fillRect(x, y, 420, 165);
+                ctx.fillStyle = '#9ca3af';
+                ctx.font = 'bold 22px Inter, system-ui, sans-serif';
+                ctx.fillText(tile[0], x + 28, y + 52);
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 42px Inter, system-ui, sans-serif';
+                ctx.fillText(tile[1].slice(0, 18), x + 28, y + 118);
+            });
+
+            ctx.fillStyle = '#c084fc';
+            ctx.font = 'bold 24px Inter, system-ui, sans-serif';
+            ctx.fillText('TOP FAVORITES', 96, 815);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '30px Inter, system-ui, sans-serif';
+            ctx.fillText("Star: {% if wrapped.top_actors %}{{ wrapped.top_actors.0.name|escapejs }}{% else %}Exploring Cinema{% endif %}", 96, 870);
+            ctx.fillText("Creator: {% if wrapped.top_directors %}{{ wrapped.top_directors.0.name|escapejs }}{% else %}Exploring Cinema{% endif %}", 96, 922);
+
+            ctx.fillStyle = '#6b7280';
+            ctx.font = '22px Inter, system-ui, sans-serif';
+            ctx.fillText('Generated by CineMatch Analytics', 96, 995);
+
+            const link = document.createElement('a');
+            link.download = 'cinematch-wrapped-{{ wrapped.year }}.png';
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+        }
     </script>
 {% endblock %}
