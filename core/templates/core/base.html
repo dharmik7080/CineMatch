@@ -171,10 +171,11 @@
             font-weight: 600;
             font-size: 0.88rem;
             color: rgba(255, 255, 255, 0.75) !important;
-            padding: 0.45rem 1rem !important;
+            padding: 0.45rem 0.82rem !important;
             border-radius: 20px;
             transition: all 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
-            margin: 0 0.15rem;
+            margin: 0 0.1rem;
+            white-space: nowrap;
         }
 
         .nav-link:hover {
@@ -393,10 +394,64 @@
             color: rgba(255, 255, 255, 0.35);
         }
 
+        /* ❄️ Cinematic Winter Snowfall & Frosted Holiday Accent */
+        #cinematch-snow-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 9998;
+            opacity: 0;
+            transition: opacity 0.6s ease;
+        }
+        body.winter-snow-active #cinematch-snow-canvas {
+            opacity: 1;
+        }
+        body.winter-snow-active .navbar-custom::after {
+            content: "";
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: -1px;
+            height: 1.5px;
+            background: linear-gradient(
+                90deg,
+                transparent 0%,
+                rgba(186, 230, 253, 0.45) 20%,
+                rgba(168, 85, 247, 0.55) 50%,
+                rgba(253, 230, 138, 0.45) 80%,
+                transparent 100%
+            );
+            pointer-events: none;
+        }
+        #snow-toggle-btn {
+            color: #9ca3af;
+            transition: all 0.25s ease;
+        }
+        #snow-toggle-btn.snow-on {
+            color: #bae6fd;
+            background: rgba(186, 230, 253, 0.12);
+            border-color: rgba(186, 230, 253, 0.35);
+            box-shadow: 0 0 14px rgba(186, 230, 253, 0.22);
+        }
+        #snow-toggle-btn.snow-on i {
+            animation: snowSpinSlow 10s linear infinite;
+        }
+        @keyframes snowSpinSlow {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            #cinematch-snow-canvas { display: none !important; }
+            #snow-toggle-btn.snow-on i { animation: none; }
+        }
+
         {% block extra_css %}{% endblock %}
     </style>
 </head>
 <body>
+    <canvas id="cinematch-snow-canvas" aria-hidden="true"></canvas>
 
     {% if request.resolver_match.url_name == 'for_you_feed' or request.resolver_match.url_name == 'home' %}
     <!-- 🌌 Ambient Mesh Glow Background (Home Page Only) -->
@@ -419,7 +474,7 @@
     <!-- 🎬 Option A: Full-Bleed Top Glass Header (HBO Max / Netflix / Cinejoy Style) -->
     <nav class="navbar navbar-expand-lg navbar-dark navbar-custom">
         <div class="container-xl">
-            <a class="navbar-brand me-4" href="{% url 'for_you_feed' %}">
+            <a class="navbar-brand me-3" href="{% url 'for_you_feed' %}">
                 <i class="fa-solid fa-wand-magic-sparkles text-accent"></i>CineMatch
             </a>
             <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
@@ -460,6 +515,11 @@
                         <kbd class="d-none d-lg-inline-block" style="background: rgba(255,255,255,0.08); color: #9ca3af; border: 1px solid rgba(255,255,255,0.14); border-radius: 6px; padding: 1px 6px; font-size: 0.7rem; font-family: inherit;">⌘K</kbd>
                     </a>
 
+                    <!-- Winter Snowfall Toggle -->
+                    <button type="button" class="nav-icon-btn" id="snow-toggle-btn" title="Toggle Winter Snowfall" aria-label="Toggle Winter Snowfall" aria-pressed="true" onclick="toggleWinterSnow()">
+                        <i class="fa-regular fa-snowflake fs-6"></i>
+                    </button>
+
                     {% if user.is_authenticated %}
                         <!-- Notification Bell Icon -->
                         <a href="{% url 'notifications_list' %}" class="nav-icon-btn position-relative" title="Notifications">
@@ -471,18 +531,18 @@
                             {% endif %}
                         </a>
 
-                        <a href="{% url 'user_profile' %}" class="user-pill-btn d-inline-flex align-items-center text-decoration-none px-3 py-1.5 rounded-pill me-1" title="View Profile & Dashboard" style="background: rgba(168, 85, 247, 0.12); border: 1px solid rgba(168, 85, 247, 0.3); color: #ffffff; transition: all 0.25s ease;">
+                        <a href="{% url 'user_profile' %}" class="user-pill-btn d-inline-flex align-items-center text-decoration-none px-3 py-1.5 rounded-pill me-1" title="View Profile & Dashboard" style="background: rgba(168, 85, 247, 0.12); border: 1px solid rgba(168, 85, 247, 0.3); color: #ffffff; transition: all 0.25s ease; white-space: nowrap;">
                             <i class="fa-solid fa-circle-user text-accent me-1.5" style="font-size: 1rem;"></i>
                             <span class="text-white-50" style="font-size: 0.85rem; font-weight: 500;">Hello,</span>
                             <strong class="text-white ms-1" style="font-size: 0.88rem; font-weight: 700;">{{ user.username }}</strong>
                         </a>
 
-                        <a href="{% url 'logout' %}" class="btn btn-outline-custom btn-sm ms-1">
+                        <a href="{% url 'logout' %}" class="btn btn-outline-custom btn-sm ms-1 text-nowrap">
                             <i class="fa-solid fa-right-from-bracket me-1"></i> Logout
                         </a>
                     {% else %}
-                        <a href="{% url 'login' %}" class="text-light text-decoration-none px-3 py-1 me-1" style="font-size:0.88rem; font-weight:600;">Sign In</a>
-                        <a href="{% url 'signup' %}" class="btn btn-glow btn-sm">Register</a>
+                        <a href="{% url 'login' %}" class="text-light text-decoration-none px-3 py-1 me-1 text-nowrap" style="font-size:0.88rem; font-weight:600; white-space: nowrap;">Sign In</a>
+                        <a href="{% url 'signup' %}" class="btn btn-glow btn-sm text-nowrap">Register</a>
                     {% endif %}
                 </div>
             </div>
@@ -1813,6 +1873,143 @@
             tag => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[tag] || tag)
         );
     }
+
+    (function initCinematicSnow() {
+        const canvas = document.getElementById('cinematch-snow-canvas');
+        const toggleBtn = document.getElementById('snow-toggle-btn');
+        if (!canvas || !canvas.getContext) return;
+
+        const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const storedPref = localStorage.getItem('cinematch_snow_enabled');
+        let snowEnabled = reducedMotion ? false : (storedPref === null ? true : storedPref === 'true');
+        let rafId = null;
+        let flakes = [];
+        let width = 0;
+        let height = 0;
+        const ctx = canvas.getContext('2d');
+
+        function resizeCanvas() {
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = Math.floor(width * dpr);
+            canvas.height = Math.floor(height * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            const targetCount = Math.min(72, Math.max(28, Math.floor(width / 22)));
+            while (flakes.length < targetCount) {
+                flakes.push(createFlake(true));
+            }
+            if (flakes.length > targetCount) {
+                flakes.length = targetCount;
+            }
+        }
+
+        function createFlake(randomY) {
+            const layer = Math.random(); // depth 0 (far) -> 1 (near)
+            const radius = 0.9 + layer * 3.1;
+            const speedY = 0.35 + layer * 0.95;
+            const tintRoll = Math.random();
+            let rgb = '240, 249, 255'; // soft ice-white
+            if (tintRoll > 0.88) rgb = '253, 230, 138'; // subtle warm holiday gold bokeh
+            else if (tintRoll > 0.78) rgb = '221, 214, 254'; // subtle CineMatch lavender bokeh
+
+            return {
+                x: Math.random() * (width || window.innerWidth),
+                y: randomY ? Math.random() * (height || window.innerHeight) : -10,
+                r: radius,
+                vy: speedY,
+                vx: (Math.random() - 0.5) * 0.25,
+                swayAmp: 0.25 + layer * 0.55,
+                swayFreq: 0.008 + Math.random() * 0.012,
+                phase: Math.random() * Math.PI * 2,
+                alpha: 0.22 + layer * 0.45,
+                rgb: rgb,
+                isBokeh: layer > 0.65
+            };
+        }
+
+        function isVideoModalOpen() {
+            const movieM = document.getElementById('movie-player-modal');
+            const epM = document.getElementById('ep-modal');
+            const trailerM = document.getElementById('trailer-modal');
+            return Boolean(
+                (movieM && movieM.classList.contains('active')) ||
+                (epM && epM.classList.contains('active')) ||
+                (trailerM && trailerM.classList.contains('active'))
+            );
+        }
+
+        function step() {
+            if (!snowEnabled) {
+                rafId = null;
+                return;
+            }
+            ctx.clearRect(0, 0, width, height);
+            if (!document.hidden && !isVideoModalOpen()) {
+                for (let i = 0; i < flakes.length; i++) {
+                    const f = flakes[i];
+                    f.phase += f.swayFreq;
+                    f.x += f.vx + Math.sin(f.phase) * f.swayAmp;
+                    f.y += f.vy;
+
+                    if (f.y > height + 10) {
+                        flakes[i] = createFlake(false);
+                        continue;
+                    }
+                    if (f.x > width + 10) f.x = -10;
+                    else if (f.x < -10) f.x = width + 10;
+
+                    if (f.isBokeh) {
+                        const grad = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r * 2.1);
+                        grad.addColorStop(0, `rgba(${f.rgb}, ${f.alpha})`);
+                        grad.addColorStop(0.5, `rgba(${f.rgb}, ${f.alpha * 0.4})`);
+                        grad.addColorStop(1, `rgba(${f.rgb}, 0)`);
+                        ctx.fillStyle = grad;
+                        ctx.beginPath();
+                        ctx.arc(f.x, f.y, f.r * 2.1, 0, Math.PI * 2);
+                        ctx.fill();
+                    } else {
+                        ctx.fillStyle = `rgba(${f.rgb}, ${f.alpha})`;
+                        ctx.beginPath();
+                        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                }
+            }
+            rafId = requestAnimationFrame(step);
+        }
+
+        function syncUI() {
+            document.body.classList.toggle('winter-snow-active', snowEnabled);
+            if (toggleBtn) {
+                toggleBtn.classList.toggle('snow-on', snowEnabled);
+                toggleBtn.setAttribute('aria-pressed', String(snowEnabled));
+                toggleBtn.title = snowEnabled ? 'Winter Snow: On (click to pause)' : 'Winter Snow: Off (click to enable)';
+            }
+            if (snowEnabled && !rafId) {
+                resizeCanvas();
+                rafId = requestAnimationFrame(step);
+            } else if (!snowEnabled && rafId) {
+                cancelAnimationFrame(rafId);
+                rafId = null;
+                ctx.clearRect(0, 0, width, height);
+            }
+        }
+
+        window.toggleWinterSnow = function() {
+            snowEnabled = !snowEnabled;
+            localStorage.setItem('cinematch_snow_enabled', String(snowEnabled));
+            syncUI();
+            if (typeof showNotification === 'function') {
+                showNotification(snowEnabled ? 'Winter snowfall enabled.' : 'Winter snowfall paused.');
+            }
+        };
+
+        window.addEventListener('resize', resizeCanvas);
+        document.addEventListener('DOMContentLoaded', syncUI);
+        if (document.readyState !== 'loading') syncUI();
+    })();
     </script>
     {% block extra_js %}{% endblock %}
 </body>
